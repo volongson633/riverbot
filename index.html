@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <meta name="description" content="Lái mô hình thuyền hai phao, vận hành băng tải và thử chế độ tự động thu gom rác nổi trên sông.">
+  <title>RiverBot – Mô phỏng thu gom rác</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="preload" href="fonts/latin-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="boat-ui.css">
+  <style>
+    #route { grid-column:1 / -1; }
+    .route-times { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+    .route-times label { min-width:0; font-size:14px; }
+    .route-times input { display:block; width:100%; font-size:16px; margin-top:4px; padding:10px;
+      border:1px solid #555; border-radius:8px; background:var(--panel); color:var(--text); }
+    .route-times input:invalid { border-color:var(--warn); }
+  </style>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="three.min.js"></script>
+  <script defer src="boat.js"></script>
+  <script defer src="litter.js"></script>
+  <script defer src="banks.js"></script>
+  <script defer src="fallback.js"></script>
+  <script defer src="river.js"></script>
+  <script defer src="simulation.js"></script>
+  <script defer src="camera-controls.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand"><img src="logo.svg" width="42" height="42" alt="">River<span>Bot</span></div>
+      <h1>Mô phỏng thu gom rác</h1>
+      <div id="simStatus"><i></i><span>Đang hoạt động</span></div>
+      <button class="help" id="help"><i data-icon="help"></i><span>Hướng dẫn</span></button>
+    </div>
+  </header>
+  <main class="wrap" id="console">
+    <section class="scene" id="scene" aria-label="Mô phỏng thuyền trên sông">
+      <div id="viewport" aria-hidden="true"></div>
+      <div class="hud">
+        <div class="glass timing">
+          <button id="pause" title="Tạm dừng" aria-label="Tạm dừng"><i data-icon="pause"></i></button>
+          <span id="time">00:00</span>
+        </div>
+        <div class="actions">
+          <button class="glass" id="reset" title="Đặt lại mô phỏng" aria-label="Đặt lại mô phỏng"><i data-icon="reset"></i></button>
+          <button class="glass" id="sound" title="Bật âm thanh" aria-label="Bật âm thanh"><i data-icon="mute"></i></button>
+          <button class="glass" id="expand" title="Toàn màn hình" aria-label="Toàn màn hình"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <div id="target" hidden></div>
+      <div class="readout glass">
+        <span><i data-icon="speed"></i><strong id="velocity">0.0</strong> m/s</span>
+        <span><i data-icon="battery" id="powerIcon"></i><strong id="power">100%</strong></span>
+        <span><i data-icon="bin"></i><strong id="count">0</strong> / 12</span>
+      </div>
+      <div class="compass" aria-hidden="true"><svg viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="30" fill="none" stroke="#ffffffc7" stroke-width="3" pathLength="120" stroke-dasharray=".7 4.3"/>
+        <path stroke="white" stroke-width="2" d="M8 40h6M66 40h6M40 66v6"/>
+        <g id="needle"><path fill="#ff684f" d="M40 18 48 43 40 40 32 43Z"/><path fill="white" d="M40 62 48 43 40 40 32 43Z"/></g>
+      </svg><b>N</b></div>
+      <div class="notice" id="notice" role="status" hidden></div>
+      <div class="overlay" id="overlay" hidden>
+        <div class="overlay-content">
+          <div id="overlayIcon"><i data-icon="pause"></i></div>
+          <h2 id="overlayTitle">Đã tạm dừng</h2>
+          <p id="overlayMessage" hidden></p>
+          <button id="resume" class="primary">Tiếp tục</button>
+        </div>
+      </div>
+    </section>
+  </main>
+<div class="layout dashboard">
+  <section class="stage-col">
+    <h1 class="stage-title">Ứng dụng trí tuệ nhân tạo và thị giác máy trong phát triển Robot nhận diện thu gom rác thải trên mặt nước.</h1>
+    <div class="stage">
+      <div class="camera-frame"><div class="camera-feed">
+        <canvas id="camera" width="640" height="480" aria-label="Hình ảnh từ camera thuyền mô phỏng"></canvas>
+        <span id="aiArea" aria-hidden="true" hidden></span>
+        <svg class="marker" id="marker" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="12"/>
+          <path d="M4 16V4h12 M32 4h12v12 M44 32v12H32 M16 44H4V32"/>
+        </svg>
+      </div></div>
+      <span id="lockStatus" class="stage-badge" aria-hidden="true" hidden>
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="7" width="10" height="8" rx="2"/>
+          <path d="M5 7V4a3 3 0 0 1 6 0v3M8 10v2"/>
+        </svg>
+        <span id="lockText"></span>
+      </span>
+      <span id="connection" class="stage-badge">Đang kết nối…</span>
+      <span id="sdCount" hidden>Đã lưu 0 ảnh</span>
+      <p id="cameraNote" role="status">Đang kết nối camera…</p>
+    </div>
+    <div class="camera-quality" role="group" aria-label="Chất lượng camera">
+  <div class="quality-label"><strong>Chất lượng camera</strong><span id="qualityInfo" role="status"></span></div>
+  <div class="quality-buttons">
+    <button id="smooth" type="button" aria-pressed="false" disabled>Mượt</button>
+    <button id="balanced" type="button" aria-pressed="false" disabled>Cân bằng</button>
+    <button id="sharp" type="button" aria-pressed="false" disabled>Nét cao</button>
+  </div>
+  <p id="qualityError" role="alert" hidden></p>
+</div>
+    <div id="aiStatus" hidden>
+      <strong id="aiResult" role="status"></strong>
+      <span id="aiFrame"></span>
+      <span id="aiAction"></span>
+    </div>
+    <div class="info">
+      <p id="battery" role="status" title="Mức pin ước tính theo điện áp">Pin · Đang kết nối…</p>
+      <p id="message" role="status" aria-live="polite"></p>
+      <p id="binAlert" role="alert" hidden>Đã đầy rác cần được xử lí !</p>
+      <button id="binClear" type="button" hidden disabled>Xóa lỗi đầy rác</button>
+      <p id="binClearNote" role="status" hidden></p>
+      <button id="binSound" type="button" aria-pressed="false">Bật âm báo</button>
+      <button id="binVibration" type="button" aria-pressed="false">Bật rung</button>
+      <p id="detector" class="hint">Đang đọc cấu hình…</p>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="scroll">
+      <div class="tabs" role="group" aria-label="Chế độ">
+        <button id="manual" aria-pressed="false" disabled>Bằng tay</button>
+        <button id="auto" aria-pressed="false" disabled>Tự động thu gom</button>
+        <button id="route" aria-pressed="false" aria-describedby="routeNote" disabled>Tự chạy 5 m → xoay 360°</button>
+      </div>
+      <p id="routeNote" class="hint" role="status"></p>
+      <details>
+        <summary>Hiệu chỉnh thời gian chạy</summary>
+        <div class="route-times">
+          <label>Chạy thẳng (giây)
+            <input id="straightSeconds" type="number" inputmode="decimal" min="0.5" max="30" step="0.1" value="10" required>
+          </label>
+          <label>Xoay phải (giây)
+            <input id="turnSeconds" type="number" inputmode="decimal" min="0.5" max="15" step="0.1" value="4" required>
+          </label>
+        </div>
+        <p class="hint">Nếu thuyền chạy quá 5 m hoặc xoay quá một vòng, giảm thời gian tương ứng. Nếu chưa đủ, tăng thời gian.</p>
+      </details>
+      <p id="autoNote" class="hint" role="status" hidden></p>
+      <label for="speed">Tốc độ lái tay <span id="speedText">35%</span></label>
+      <input id="speed" type="range" min="15" max="100" value="35">
+
+      <section class="panel" aria-label="Điều khiển thuyền">
+        <div id="joystick" class="joystick" tabindex="0" role="group" aria-label="Joystick lái thuyền" aria-disabled="true" aria-describedby="driveHint">
+          <span id="joystickKnob" class="joystick-knob" aria-hidden="true"></span>
+        </div>
+        <p class="section-label">Băng tải · <span id="conveyorState">Đang tắt</span></p>
+        <div class="row"><button id="conveyorOn" aria-pressed="false" disabled>Bật băng tải</button><button id="conveyorOff" disabled>Tắt băng tải</button></div>
+        <p class="hint" id="driveHint">Kéo joystick hoặc giữ phím mũi tên để lái. Thả ra để dừng bánh lái.</p>
+        <details>
+          <summary>Nút hướng</summary>
+          <div class="pad"><button class="forward" data-drive="forward" disabled>▲ Tiến</button><button data-drive="left" disabled>◀ Trái</button><button id="neutral" disabled>Dừng lái</button><button data-drive="right" disabled>Phải ▶</button><button class="back" data-drive="back" disabled>▼ Lùi</button></div>
+        </details>
+        <p class="hint" id="conveyorMode"></p>
+        <p class="hint">Rời trang hoặc mất lệnh quá 1 giây sẽ dừng động cơ và băng tải.</p>
+      </section>
+      <section class="panel" aria-label="Camera">
+        <div class="row"><button id="preview">Tắt stream</button><button id="capture" class="primary">Chụp ảnh</button></div>
+        <p class="hint" id="shotNote" role="status">Ảnh mô phỏng sẽ tải về máy.</p>
+        <div class="sd-controls">
+  <label for="sdInterval">Tần suất chụp
+    <select id="sdInterval" disabled>
+      <option value="1000" selected>1 ảnh/giây</option>
+      <option value="500">2 ảnh/giây</option>
+      <option value="333">3 ảnh/giây</option>
+      <option value="250">4 ảnh/giây</option>
+      <option value="200">5 ảnh/giây</option>
+      <option value="2000">1 ảnh/2 giây</option>
+      <option value="5000">1 ảnh/5 giây</option>
+    </select>
+  </label>
+  <button id="sdRecord" type="button" aria-pressed="false" disabled>Chụp liên tục</button>
+</div>
+<p id="sdNote" class="hint" role="status">Đang kiểm tra thẻ SD…</p>
+        <p class="hint">Khi bật Tự động thu gom, vòng vàng đánh dấu mục tiêu. Khung xanh cho biết robot đã khóa mục tiêu trong mô phỏng.</p>
+        <a class="stage-link" href="#camera-settings">Cài đặt camera</a>
+      </section>
+      <section class="panel" aria-label="Điều khiển LED">
+        <p class="section-label" style="margin-top:0">Điều khiển LED</p><p class="hint">Có thể thử đèn khi thuyền đang dừng. Màu LED hiển thị trên thuyền mô phỏng.</p>
+        <button id="redLed" class="wide" aria-pressed="false" disabled><span class="led-dot" id="redDot"></span><span id="redText">Bật LED đỏ ngoài</span></button>
+        <p class="hint">Không còn chân cho LED đỏ ngoài: GPIO40 dùng cho thẻ SD.</p>
+        <p class="section-label">Dải LED RGB</p>
+        <div class="led-count">
+  <label for="ledCount">Số bóng LED</label>
+  <input id="ledCount" type="number" inputmode="numeric" min="1" step="1" required disabled>
+  <button id="saveLedCount" type="button" disabled>Lưu</button>
+</div>
+<p id="ledCountInfo" class="hint" role="status"></p>
+        <div class="led-colors" id="rgbButtons"><button data-rgb="off" disabled>Tắt</button><button data-rgb="red" disabled>Đỏ</button><button data-rgb="yellow" disabled>Vàng</button><button data-rgb="blue" disabled>Xanh dương</button><button data-rgb="green" disabled>Xanh lá</button><button data-rgb="white" disabled>Trắng</button></div>
+        <p class="hint" id="ledMessage" role="status" aria-live="polite"></p>
+      </section>
+      <section class="panel" aria-label="Trạng thái thuyền">
+        <p class="hint" id="mode">Đang đọc chế độ đầu ra…</p>
+        <div class="metrics"><div><small>Trạng thái</small><strong id="state">—</strong></div><div><small>Chu kỳ thu đã chạy</small><strong id="cycles">0</strong></div><div><small>Xử lý một ảnh</small><strong id="latency">—</strong></div></div>
+        <p class="hint">Chu kỳ thu không phải số vật đã xác nhận vào giỏ.</p><details><summary>Chi tiết hoạt động</summary><p id="detail" class="hint"></p></details>
+      </section>
+    </div>
+  </aside>
+  <div class="boat-actions">
+    <p id="clearNote" role="status" hidden></p>
+    <button id="clear" type="button" aria-describedby="clearNote" disabled>Xóa lỗi</button>
+    <button id="stop" class="emergency-stop wide">DỪNG TẤT CẢ</button>
+  </div>
+</div>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="dialog-heading"><h2 id="guideTitle">Hướng dẫn điều khiển</h2><button data-dismiss aria-label="Đóng"><i data-icon="close"></i></button></div>
+    <div class="guide-content">
+      <p>Đưa rác nổi lên băng tải ở mũi thuyền để làm sạch đoạn sông. Bảng điều khiển chỉ tác động đến mô phỏng.</p>
+      <div><i data-icon="gamepad"></i><div><h3>Lái thủ công</h3><p>Chọn Bằng tay rồi kéo joystick hoặc giữ phím mũi tên. <b>W / S</b> để tiến, lùi. <b>A / D</b> để xoay trái, phải. Thả tay để dừng.</p></div></div>
+      <div><i data-icon="belt"></i><div><h3>Thu gom rác</h3><p>Bật băng tải và lái đầu có các thanh vàng về phía rác. Phím <b>B</b> bật, tắt băng tải. Chọn màu trong Điều khiển LED để thử đèn.</p></div></div>
+      <div><i data-icon="bot"></i><div><h3>Chế độ tự động</h3><p>Thuyền tự nhắm tới rác gần nhất và bật băng tải. Chọn Bằng tay để tự lái lại.</p></div></div>
+      <div><i data-icon="stop"></i><div><h3>Dừng tất cả</h3><p>Nhấn <b>phím cách</b> để tắt động cơ, băng tải và đèn. Dùng nút đặt lại trên sông để bắt đầu lượt mới.</p></div></div>
+      <button data-dismiss class="primary">Đã hiểu</button>
+    </div>
+  </dialog>
+  <dialog id="restart" aria-labelledby="restartTitle">
+    <div class="dialog-heading"><h2 id="restartTitle">Đặt lại mô phỏng?</h2><button data-dismiss aria-label="Đóng"><i data-icon="close"></i></button></div>
+    <p>Thuyền sẽ quay về vị trí ban đầu. Thời gian và số rác đã gom sẽ được đặt lại.</p>
+    <div class="dialog-actions"><button data-dismiss>Hủy</button><button class="primary" id="confirmReset">Đặt lại</button></div>
+  </dialog>
+</body>
+</html>

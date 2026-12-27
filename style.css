@@ -1,0 +1,145 @@
+@font-face{font-family:Be;src:url(fonts/latin-400.woff2) format("woff2");font-style:normal;font-weight:400;font-display:swap;}
+@font-face{font-family:Be;src:url(fonts/vietnamese-400.woff2) format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;}
+@font-face{font-family:Be;src:url(fonts/latin-500.woff2) format("woff2");font-style:normal;font-weight:500;font-display:swap;}
+@font-face{font-family:Be;src:url(fonts/vietnamese-500.woff2) format("woff2");font-style:normal;font-weight:500;font-display:swap;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;}
+@font-face{font-family:Be;src:url(fonts/latin-600.woff2) format("woff2");font-style:normal;font-weight:600;font-display:swap;}
+@font-face{font-family:Be;src:url(fonts/vietnamese-600.woff2) format("woff2");font-style:normal;font-weight:600;font-display:swap;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;}
+@font-face{font-family:Be;src:url(fonts/latin-700.woff2) format("woff2");font-style:normal;font-weight:700;font-display:swap;}
+@font-face{font-family:Be;src:url(fonts/vietnamese-700.woff2) format("woff2");font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;}
+@font-face{font-family:Be;src:url(fonts/latin-800.woff2) format("woff2");font-style:normal;font-weight:800;font-display:swap;}
+@font-face{font-family:Be;src:url(fonts/vietnamese-800.woff2) format("woff2");font-style:normal;font-weight:800;font-display:swap;unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;}
+.scene{position:relative;isolation:isolate;flex:1;min-height:325px;overflow:hidden;border-radius:var(--radius);background:#3cbccc;box-shadow:0 3px 8px #19384c0c}
+#viewport,#viewport canvas,.overlay{position:absolute;inset:0;width:100%;height:100%;display:block}
+#viewport{z-index:-1}
+.hud,.actions,.timing,.readout,.readout>span,.compass,.overlay-content,.notice{display:flex;align-items:center}
+.scene{--hud:clamp(14px,1.55vw,24px);--bt:42px}
+.hud{position:absolute;top:var(--hud);left:var(--hud);right:var(--hud);justify-content:space-between;pointer-events:none}
+.glass,.compass,.notice{color:white;background:rgba(10,35,49,.76);box-shadow:0 2px 10px #09243516,inset 0 0 0 1px #ffffff26;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:12px}
+.glass{height:var(--bt);pointer-events:auto}
+.hud button{width:var(--bt);height:var(--bt);border-radius:12px}
+.hud button:hover{background:#132b3e}
+.hud svg{width:20px;height:20px}
+#pause{width:43px}
+#pause svg{width:18px;height:18px}
+#time{font-weight:600;letter-spacing:.6px;font-variant-numeric:tabular-nums;padding:0 15px 0 13px;border-left:1px solid #ffffff54;line-height:1.3}
+.actions{gap:9px}
+.readout{position:absolute;bottom:var(--hud);left:var(--hud);gap:14px;padding:0 16px;font-size:.88rem;font-weight:500}
+.readout>span{line-height:1.3;gap:4px}
+.readout strong{font-weight:600;font-variant-numeric:tabular-nums}
+.readout>span+span{border-left:1px solid #ffffff4d;padding-left:14px}
+.readout i{margin-right:5px}
+#powerIcon{color:#5af3a9}
+#powerIcon svg{width:24px;height:24px}
+.compass{position:absolute;bottom:var(--hud);right:var(--hud);width:73px;height:73px;border-radius:50%;background:#102f40ad;user-select:none}
+.compass svg{width:100%;height:100%}
+.compass b{position:absolute;font-size:.72rem;line-height:1;top:4px;left:50%;transform:translateX(-50%);text-shadow:0 1px 2px #234}
+#needle{transform-origin:40px 40px}
+#target{position:absolute;width:58px;height:58px;border:2px dashed #fff791;box-shadow:0 0 0 1px #12475833;border-radius:100%;pointer-events:none;transform:translate(-50%,-50%);animation:locked 1.4s infinite ease-in-out}
+#target.locked{border:2px solid #9affd0}
+@keyframes locked{50%{scale:1.06;opacity:.77}}
+.notice{position:absolute;bottom:var(--hud);left:50%;min-height:42px;transform:translateX(-50%);padding:8px 18px;font-size:.9rem;font-weight:600;text-align:center;pointer-events:none}
+.overlay{background:#0b294877;backdrop-filter:blur(4px);color:white;display:grid;place-items:center}
+.overlay-content{flex-direction:column;gap:11px;padding:15px;text-align:center}
+#overlayIcon svg{width:40px;height:40px}
+.overlay h2{font-size:1.5rem}
+.overlay button{margin-top:7px}
+
+
+/* Keep the project dashboard styles in boat-ui.css. Only the surrounding river
+   and the available height of the original dashboard are defined here. */
+:root{--river:clamp(272px,40dvh,550px);--head:62px;--radius:14px;--page:1440px}
+html,body{height:auto;overflow:visible}
+body{margin:0;background:#111}
+.wrap{width:min(calc(100% - 32px),var(--page));margin:auto;font-family:Be,system-ui,sans-serif}
+.topbar .wrap,.brand,#simStatus,.dialog-heading,.dialog-actions{display:flex;align-items:center}
+.topbar .wrap{height:var(--head)}
+.brand{font-size:1.34rem;letter-spacing:-.85px;font-weight:800;color:#fff}
+.brand img{width:34px;height:34px;margin-right:9px}
+.brand span{color:#54d7c6}
+.topbar h1{font-size:.96rem;font-weight:500;line-height:1.6;color:#c7ced6;border-left:1px solid #41464a;padding-left:18px;margin:0 0 0 18px}
+#simStatus{margin-left:auto;gap:9px;color:#d6e0e5;font-size:.86rem}
+#simStatus i{width:8px;height:8px;border-radius:50%;background:#45d88a;box-shadow:0 0 0 4px #153324}
+#simStatus.idle i{background:#f6a732;box-shadow:0 0 0 4px #41351a}
+.wrap button{display:inline-flex;align-items:center;justify-content:center;padding:0;gap:8px}
+i[data-icon]{display:inline-flex;align-items:center;justify-content:center;flex:none}
+i svg{width:1.34rem;height:1.34rem;display:block}
+button.help{margin-left:24px;padding:0 13px;height:37px;font-size:.88rem;border-color:#414347}
+.help i svg{width:18px}
+.help:hover{background:#333}
+.hud button{border:none}
+#pause{background:transparent}
+#pause:hover{background:#102b36}
+.scene{min-height:0;height:var(--river);--bt:38px;--hud:16px}
+.overlay h2,.overlay p{margin:0}
+#resume{padding:12px 28px}
+#camera{width:100%;height:100%;display:block}
+#camera[hidden]{display:none}
+#marker{z-index:1}
+#lockStatus{top:auto;bottom:12px;left:auto;right:12px}
+#lockStatus:not([hidden])+#connection{display:inline}
+.dashboard{scrollbar-color:#53565c #171717}
+.dashboard summary{cursor:pointer}
+.dashboard .scroll,.dashboard .stage-col{scrollbar-width:thin}
+.dashboard .scroll>*,.dashboard .stage-title{flex-shrink:0}
+.dashboard .stage-title{margin-bottom:5px}
+#guide,#restart{width:min(92%,498px);border:1px solid #454545;border-radius:17px;background:#1b1b1b;color:#f5f5f5;padding:23px}
+dialog::backdrop{background:#020509b0;backdrop-filter:blur(4px)}
+.dialog-heading,.dialog-actions{justify-content:space-between;gap:16px}
+.dialog-heading h2{margin:0;font-size:1.24rem}
+.dialog-heading button{display:flex;padding:6px}
+.dialog-actions{justify-content:flex-end}
+.dialog-actions button,.guide-content>button{padding:10px 24px}
+.guide-content>button{width:100%;margin-top:8px}
+#guide p,#restart p{font-size:.94rem;color:#cfcfcf;line-height:1.55}
+.guide-content>div{display:flex;gap:13px;align-items:flex-start;margin:15px 0}
+.guide-content h3{font-size:1rem;margin:0}
+.guide-content div p{margin:4px 0}
+.guide-content i{color:var(--accent);margin-top:3px}
+body.fullscreen .topbar{display:none}
+body.fullscreen{--head:0px}
+body.fullscreen .wrap{width:100%;max-width:none}
+body.fullscreen .scene{border-radius:0}
+@media (orientation:landscape) and (min-width:820px) {
+ .layout.dashboard{height:max(590px,calc(100dvh - var(--river) - var(--head)));width:min(calc(100% - 32px),var(--page));padding-inline:0;margin:0 auto}
+ .dashboard .stage{min-height:270px}
+ .dashboard .scroll{padding-right:6px}
+ .dashboard .stage-col{padding-right:4px}
+ .dashboard .side{overflow:hidden}
+ .dashboard .boat-actions{position:sticky;bottom:0}
+}
+@media (orientation:portrait),(max-width:819px) {
+ :root{--head:55px;--river:clamp(206px,32dvh,366px)}
+ .wrap{width:calc(100% - 24px)}
+ .layout.dashboard{padding:12px;max-width:720px;margin:auto}
+ .dashboard .side{order:-1}
+ .dashboard .stage-col{order:0}
+ .dashboard .boat-actions{order:1}
+ #console{position:sticky;top:0;z-index:3;background:#111;padding-bottom:5px}
+ .topbar h1{display:none}
+ .brand{font-size:1.22rem}.brand img{width:32px;height:32px}
+ #simStatus{font-size:.78rem}
+ button.help{height:33px;width:33px;padding:0;margin-left:13px}
+ .help span{display:none}
+ .scene{--bt:34px;--hud:10px}
+ .hud svg,.readout i svg{width:17px;height:17px}
+ .actions{gap:5px}
+ #pause{width:34px}
+ #time{font-size:.87rem;padding:0 10px}
+ .readout{gap:8px;padding:0 10px;font-size:.78rem;height:32px}
+ .readout>span+span{padding-left:8px}
+ .readout i{margin-right:1px}
+ #powerIcon svg{width:20px}
+ .compass{width:50px;height:50px}
+ .compass b{font-size:.6rem;top:1px}
+ .notice{font-size:.8rem;width:max-content;max-width:90%;bottom:55px;min-height:33px}
+ .overlay-content{gap:5px}
+ .overlay h2{font-size:1.14rem}
+ .overlay p{font-size:.88rem}
+ #overlayIcon svg{width:27px;height:27px}
+ .dashboard button,.dashboard input,.dashboard summary{scroll-margin-top:calc(var(--river) + 12px)}
+}
+@media(max-height:520px){
+  #console{position:static}
+  :root{--river:212px}
+}
+@media(prefers-reduced-motion:reduce){#target{animation:none}}
