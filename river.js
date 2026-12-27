@@ -88,7 +88,7 @@
       // A soft patch just outside the upper roller, below the angled LED bar.
       float dz=max(0.,abs(q.y-stripRail.y)-stripRail.z);
       float gap=length(vec2(q.x-stripRail.x,dz*1.18));
-      float reflected=(1.-smoothstep(.045,.69,gap))*smoothstep(.74,.92,-q.x);
+      float reflected=(1.-smoothstep(.045,.69,gap))*smoothstep(.74,.92,q.x*sign(stripRail.x));
       col=mix(col,stripLight.rgb,stripLight.a*reflected*(.18+.26*f));
       col=mix(col,vec3(.91,1.,1.),clamp(wake,0.,.96));
       if(onboard) col=mix(col,vec3(.78,.93,.96),smoothstep(10.,36.,length(dp)));
@@ -185,10 +185,6 @@
   window.webRiver = function webRiver(viewport) {
     const T=THREE;
     const scene=new T.Scene(),cam=new T.OrthographicCamera(-10,10,4,-4,.1,100);
-    const onboard=new T.PerspectiveCamera(70,4/3,.055,65);
-    onboard.position.set(0,1.41,-.245);
-    onboard.rotation.set(-.314,Math.PI,0,'YXZ');
-    onboard.layers.enable(1);
     const sky=skyDome(), haze=new T.Fog(0xc7edf5,10,36);
     scene.add(sky);
     cam.position.set(0,32*pitch,32*Math.sqrt(1-pitch*pitch));
@@ -224,9 +220,14 @@
     shade.rotation.x=surface.rotation.x=-Math.PI/2;
     shade.renderOrder=-1;
     scene.add(surface,shade);
-    const boat=createBoat();
+    const boat=createBoat(), onboard=boat.onboard;
     scene.add(boat.group);
-    boat.group.add(onboard);
+    // The inspection view looks straight into the hold, independent of yaw.
+    const binCam=new T.OrthographicCamera(-.84,.84,.63,-.63,.05,4);
+    binCam.position.set(0,2.6,-.899);
+    binCam.rotation.x=-Math.PI/2;
+    binCam.name='Bên trong thùng';
+    boat.group.add(binCam);
     const reflection=new T.Color();
     let previousLight;
     function tintReflection(sim) {
@@ -310,6 +311,35 @@
       }
       return true;
     }
+    function captureBin(canvas,sim,layer) {
+      const buffer=renderer.domElement, dpr=renderer.getPixelRatio();
+      const factor=Math.min(1,buffer.width/canvas.width,buffer.height/canvas.height);
+      if(!factor)return;
+      const w=Math.floor(canvas.width*factor), h=Math.floor(canvas.height*factor);
+      renderer.getViewport(fullViewport);
+      const shadows=renderer.shadowMap.autoUpdate;
+      // Cut away the lid only in this pass. Leave the solar panel and its
+      // 30-degree hinge untouched in both of the normal views.
+      boat.solarPanel.visible=false;
+      renderer.shadowMap.autoUpdate=false;
+      const hidden=[];
+      try {
+        if(layer)for(const [item,{model}] of objects){
+          if(item.progress<1 || !sim.inLayer(item,layer)){
+            hidden.push(model);
+            model.visible=false;
+          }
+        }
+        renderer.setViewport(0,0,w/dpr,h/dpr);
+        renderer.render(scene,binCam);
+        canvas.getContext('2d').drawImage(buffer,0,buffer.height-h,w,h,0,0,canvas.width,canvas.height);
+      } finally {
+        renderer.setViewport(fullViewport);
+        renderer.shadowMap.autoUpdate=shadows;
+        boat.solarPanel.visible=true;
+        for(const model of hidden)model.visible=true;
+      }
+    }
     function projectCamera(x,z,y=.1) {
       if(!hasFrame || !output)return null;
       projected.set(x,y,z).applyMatrix4(captureMatrix);
@@ -325,10 +355,10 @@
     }
     function snapCamera() {
       if(!ctx || !currentSim)return null;
-      draw(currentSim,true);
+      draw(currentSim,{force:true});
       return hasFrame ? output : null;
     }
-    function draw(sim,force=false) {
+    function draw(sim,{binCanvas=null,layer=0,force=false}={}) {
       currentSim=sim;
       const b=sim.boat,t=sim.time;
       const dt=Math.min(.16,Math.max(0,t-lastTime));
@@ -341,10 +371,10 @@
       boat.update(dt,b.left,b.right,sim.belt,sim.light,sim.rgb,sim.ledCount);
       tintReflection(sim);
       for(const [item,record] of objects){
-        if(sim.trash.includes(item))continue;
+        if(sim.items.includes(item))continue;
         record.model.removeFromParent();scene.remove(record.ring);objects.delete(item);
       }
-      for(const item of sim.trash) {
+      for(const item of sim.items) {
         let record=objects.get(item);
         if(!record) {
           record={model:createLitter(item.type),ring:new T.Mesh(plane,ripple)};
@@ -363,15 +393,16 @@
           ring.scale.set(r,r*(item.type==='bag'?1:.76),1);
         }else{
           if(model.parent!==boat.group)boat.group.add(model);
-          model.position.copy(boat.beltAt(item.progress));
-          model.position.y+=.127;
-          model.position.x+=item.offset*(1-item.progress);
-          model.rotation.set(.39,.19*item.angle,.02);
+          const p=window.boatFittings.carriedPose(item);
+          model.position.set(p.x,p.y,p.z);
+          model.rotation.set(p.pitch,p.yaw,p.roll,'YXZ');
+          model.scale.set(p.scale,p.height,p.depth);
         }
       }
       const now=performance.now();
       const fresh=ctx && output.width && output.height &&
         (force || now-lastCapture>=1000/12-1) && capture(sim,now);
+      if(binCanvas)captureBin(binCanvas,sim,layer);
       if(fresh)renderer.shadowMap.autoUpdate=false;
       try {renderer.render(scene,cam)}
       finally {if(fresh)renderer.shadowMap.autoUpdate=true}

@@ -24,14 +24,19 @@
       this.belt = false;
       this.route = null;
       this.routeFinished = false;
-      this.count = 0;
+      this.cargo = [];
+      this.nextSlot = 0;
       this.target = null;
       this.cooldown = 0;
       this.boat = {x:0, z:.18, yaw:1.085, left:0,right:0,velocity:0};
-      this.trash = layout.map(([u,v,type,angle],id) => ({
+      this.items = layout.map(([u,v,type,angle],id) => ({
         u,v,type,id,angle,progress:-1, x:u*this.w, z:v*this.h
       }));
+      // Keep each object for the full round, even after it has left the water.
+      this.trash = this.items.slice();
     }
+    get count() {return this.cargo.length}
+    inLayer(item,layer) {return !layer || Math.floor(item.slot/6)+1===layer}
     get dockX() {return -.693*this.w}
     get done() {return this.count===this.capacity || this.power<=0}
     shore(x,side) {
@@ -183,9 +188,11 @@
       const s=sin(b.yaw),c=cos(b.yaw);
       for(const item of this.trash) {
         if(item.progress>=0) {
-          if(this.belt) item.progress+=dt/1.56;
+          // Stopping the belt can't suspend an object that has cleared the roller.
+          if(this.belt || item.progress>=.8) item.progress+=dt/1.56;
           if(item.progress>=1) {
-            this.count++;
+            item.progress=1;
+            this.cargo.push(item);
             this.announce('pickup',this.count);
           }
           continue;
@@ -198,6 +205,7 @@
         if(forward>-.06 && forward<1.94 && abs(side)<.75) {
           if(this.belt) {
             item.progress=0;
+            item.slot=this.nextSlot++;
             item.offset=clamp(side,-.29,.29);
             if(item===this.target) this.target=null;
           } else if(!this.route && this.cooldown<=0) {

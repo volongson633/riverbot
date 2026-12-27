@@ -33,9 +33,7 @@
     const canvas = $('camera'), record = $('sdRecord'), interval = $('sdInterval');
     const presets = [['smooth',320,20], ['balanced',640,12], ['sharp',1024,9]];
     const photos = [], limit = 20;
-    const fallback = !river.setCamera || !river.snapCamera;
-    const ctx = fallback ? canvas.getContext('2d') : null;
-    let active = true, recording = false, quality = 12, nextShot = 0, nextFrame = 0;
+    let active = true, recording = false, quality = 12, nextShot = 0;
     let lastStatus, serial = 0, dialog;
 
     function download(url, name) {
@@ -126,8 +124,7 @@
       quality = q;
       canvas.width = width;
       canvas.height = width * .75;
-      if (!fallback) river.setCamera?.(active ? canvas : null);
-      nextFrame = 0;
+      river.setCamera(active ? canvas : null);
       $('qualityInfo').textContent = width + '×' + canvas.height + ' · JPEG ' + q;
       for (const [id, w, compression] of presets) {
         $(id).disabled = false;
@@ -159,7 +156,7 @@
 
     function shot(save) {
       try {
-        const frame = fallback ? canvas : river.snapCamera?.();
+        const frame = river.snapCamera();
         if (!frame?.width) throw new Error();
         const url = frame.toDataURL('image/jpeg', 1 - quality / 100);
         if (!url.startsWith('data:image/jpeg')) throw new Error();
@@ -184,8 +181,7 @@
     $('preview').onclick = () => {
       active = !active;
       if (!active) recording = false;
-      if (!fallback) river.setCamera?.(active ? canvas : null);
-      nextFrame = 0;
+      river.setCamera(active ? canvas : null);
       update();
     };
     $('capture').onclick = () => shot(false);
@@ -199,15 +195,6 @@
       if (sim.done) recording = false;
       update();
       if (!active) return;
-      if (ctx && performance.now() >= nextFrame) {
-        const source = document.querySelector('#viewport canvas');
-        if (source?.width && source.height) {
-          const scale = Math.max(canvas.width / source.width, canvas.height / source.height);
-          const w = source.width * scale, h = source.height * scale;
-          ctx.drawImage(source, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-          nextFrame = performance.now() + 125;
-        }
-      }
       if (recording && !sim.paused && sim.time >= nextShot) {
         shot(true);
         nextShot = sim.time + Number(interval.value) / 1000;

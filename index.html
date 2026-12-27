@@ -17,16 +17,16 @@
       border:1px solid #555; border-radius:8px; background:var(--panel); color:var(--text); }
     .route-times input:invalid { border-color:var(--warn); }
   </style>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4">
   <script defer src="three.min.js"></script>
-  <script defer src="boat.js?v=3"></script>
+  <script defer src="boat.js?v=4"></script>
   <script defer src="litter.js"></script>
   <script defer src="banks.js"></script>
-  <script defer src="fallback.js?v=3"></script>
-  <script defer src="river.js?v=3"></script>
-  <script defer src="simulation.js"></script>
-  <script defer src="camera-controls.js"></script>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="fallback.js?v=4"></script>
+  <script defer src="river.js?v=4"></script>
+  <script defer src="simulation.js?v=4"></script>
+  <script defer src="camera-controls.js?v=4"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <header class="topbar">
@@ -52,10 +52,14 @@
         </div>
       </div>
       <div id="target" hidden></div>
+      <button class="glass" id="binPeek" type="button" aria-haspopup="dialog" aria-label="Xem bên trong thùng rác" hidden>
+        <span>Trong thùng <i data-icon="expand"></i></span>
+        <canvas id="binView" width="560" height="420" aria-hidden="true"></canvas>
+      </button>
       <div class="readout glass">
         <span><i data-icon="speed"></i><strong id="velocity">0.0</strong> m/s</span>
         <span><i data-icon="battery" id="powerIcon"></i><strong id="power">100%</strong></span>
-        <span><i data-icon="bin"></i><strong id="count">0</strong> / 12</span>
+        <span><button type="button" id="inspectBin" aria-haspopup="dialog" title="Xem bên trong thùng rác"><i data-icon="bin"></i><strong id="count">0</strong> / 12<i data-icon="expand"></i></button></span>
       </div>
       <div class="compass" aria-hidden="true"><svg viewBox="0 0 80 80">
         <circle cx="40" cy="40" r="30" fill="none" stroke="#ffffffc7" stroke-width="3" pathLength="120" stroke-dasharray=".7 4.3"/>
@@ -68,7 +72,8 @@
           <div id="overlayIcon"><i data-icon="pause"></i></div>
           <h2 id="overlayTitle">Đã tạm dừng</h2>
           <p id="overlayMessage" hidden></p>
-          <button id="resume" class="primary">Tiếp tục</button>
+          <div class="overlay-actions"><button id="inspectEnd" aria-haspopup="dialog" hidden>Xem thùng</button>
+            <button id="resume" class="primary">Tiếp tục</button></div>
         </div>
       </div>
     </section>
@@ -78,7 +83,7 @@
     <h1 class="stage-title">Ứng dụng trí tuệ nhân tạo và thị giác máy trong phát triển Robot nhận diện thu gom rác thải trên mặt nước.</h1>
     <div class="stage">
       <div class="camera-frame"><div class="camera-feed">
-        <canvas id="camera" width="640" height="480" aria-label="Hình ảnh từ camera thuyền mô phỏng"></canvas>
+        <canvas id="camera" width="640" height="480" aria-label="Góc nhìn từ mắt camera bên trái khi nhìn từ mũi về đuôi thuyền"></canvas>
         <span id="aiArea" aria-hidden="true" hidden></span>
         <svg class="marker" id="marker" viewBox="0 0 48 48" aria-hidden="true">
           <circle cx="24" cy="24" r="12"/>
@@ -182,7 +187,7 @@
         <a class="stage-link" href="#camera-settings">Cài đặt camera</a>
       </section>
       <section class="panel" aria-label="Điều khiển LED">
-        <p class="section-label" style="margin-top:0">Điều khiển LED</p><p class="hint">Nhìn từ mũi về đuôi thuyền, thanh LED gắn trên trụ cam bên trái ở đầu trên băng tải. Bạn có thể thử đèn khi thuyền đang dừng.</p>
+        <p class="section-label" style="margin-top:0">Điều khiển LED</p><p class="hint">Nhìn từ mũi về đuôi thuyền, mắt camera ở bên trái và thanh LED gắn trên trụ cam bên phải ở đầu trên băng tải.</p>
         <button id="redLed" class="wide" aria-pressed="false" disabled><span class="led-dot" id="redDot"></span><span id="redText">Bật LED đỏ ngoài</span></button>
         <p class="hint">Không còn chân cho LED đỏ ngoài: GPIO40 dùng cho thẻ SD.</p>
         <p class="section-label">Dải LED RGB</p>
@@ -214,10 +219,19 @@
       <p>Đưa rác nổi lên băng tải ở mũi thuyền để làm sạch đoạn sông. Bảng điều khiển chỉ tác động đến mô phỏng.</p>
       <div><i data-icon="gamepad"></i><div><h3>Lái thủ công</h3><p>Chọn Bằng tay rồi kéo joystick hoặc giữ phím mũi tên. <b>W / S</b> để tiến, lùi. <b>A / D</b> để xoay trái, phải. Thả tay để dừng.</p></div></div>
       <div><i data-icon="belt"></i><div><h3>Thu gom rác</h3><p>Bật băng tải và lái đầu có các thanh vàng về phía rác. Phím <b>B</b> bật, tắt băng tải. Chọn màu trong Điều khiển LED để thử đèn.</p></div></div>
+      <div><i data-icon="bin"></i><div><h3>Xem thùng rác</h3><p>Khi rác rơi vào thùng, góc nhìn từ trên xuống sẽ hiện ở bên trái. Bấm vào đó hoặc vào bộ đếm rác để xem gần và kiểm tra số chai, lon, túi đã gom.</p></div></div>
       <div><i data-icon="bot"></i><div><h3>Chế độ tự động</h3><p>Thuyền tự nhắm tới rác gần nhất và bật băng tải. Chọn Bằng tay để tự lái lại.</p></div></div>
       <div><i data-icon="stop"></i><div><h3>Dừng tất cả</h3><p>Nhấn <b>phím cách</b> để tắt động cơ, băng tải và đèn. Dùng nút đặt lại trên sông để bắt đầu lượt mới.</p></div></div>
       <button data-dismiss class="primary">Đã hiểu</button>
     </div>
+  </dialog>
+  <dialog id="binDialog" aria-labelledby="binTitle" aria-describedby="binSummary">
+    <div class="dialog-heading"><h2 id="binTitle">Bên trong thùng</h2><button data-dismiss aria-label="Đóng"><i data-icon="close"></i></button></div>
+    <canvas id="binDetail" width="560" height="420" aria-label="Thùng chứa nhìn từ trên xuống, ẩn tấm pin để thấy rác"></canvas>
+    <div id="binLayers" role="group" aria-label="Chọn lớp rác để xem" hidden>
+      <button data-layer="0">Cả thùng</button><button data-layer="2">Lớp trên</button><button data-layer="1">Lớp dưới</button>
+    </div>
+    <p id="binSummary"></p>
   </dialog>
   <dialog id="restart" aria-labelledby="restartTitle">
     <div class="dialog-heading"><h2 id="restartTitle">Đặt lại mô phỏng?</h2><button data-dismiss aria-label="Đóng"><i data-icon="close"></i></button></div>

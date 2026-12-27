@@ -148,11 +148,11 @@
       c = screen;
     }
 
-    function litter(item, x, z, angle, scale) {
+    function litter(item, x, z, angle, scale, depth = scale) {
       c.save();
       c.translate(x, z);
       c.rotate(-angle);
-      c.scale(scale, scale);
+      c.scale(scale, depth);
       ellipse('rgba(0,65,92,.29)', .024, .045, .327, .153);
       if (item.type === 'can') {
         rect('#dcebf1', -.232, -.115, .464, .23);
@@ -188,6 +188,32 @@
       c.restore();
     }
 
+    function carried(item) {
+      const p = window.boatFittings.carriedPose(item);
+      litter(item,p.x,p.z,p.yaw,p.scale,p.depth);
+    }
+
+    function captureBin(sim,output,layer) {
+      c = output.getContext('2d');
+      const s = output.width/1.68;
+      c.setTransform(s,0,0,s,output.width/2,output.height/2+.899*s);
+      rect('#367d8b',-.85,-1.54,1.7,1.3);
+      rect('#e9f5f9',-.77,-1.54,1.54,1.26);
+      rect('#94acbe',-.678,-1.464,1.356,1.18);
+      rect(gradient(-1.44,-.41,['#0c1b29','#183648','#102538']),-.63,-1.426,1.26,1.07);
+      for (const side of [-1,1]) {
+        rect('#8198aa',side*.48-.105,-1.53,.21,.07);
+        rect('#526d7d',side*.706-.02,-1.27,.04,.59);
+        ellipse('#c4dee6',side*.706,-.68,.047,.047);
+        rect('#ff731e',side*.713-.11,-.45,.22,.21);
+      }
+      rect('#e0eff2',-.63,-.366,1.26,.11);
+      rect('#06b6a7',-.565,-.37,1.13,.12);
+      for(const item of sim.cargo) if(sim.inLayer(item,layer))carried(item);
+      if(!layer)for(const item of sim.trash) if(item.progress>=.76) carried(item);
+      c = screen;
+    }
+
     function robot(sim, dt) {
       const b = sim.boat;
       const fit = window.boatFittings;
@@ -201,7 +227,8 @@
       c.rotate(-b.yaw);
       rect('rgba(2,64,80,.26)', -.725, -1.444, 1.66, 3.1);
       if (sim.light) {
-        const highlight = c.createLinearGradient(-1.4,0,-.78,0);
+        const side = Math.sign(fit.stripX);
+        const highlight = c.createLinearGradient(side*1.4,0,side*.78,0);
         highlight.addColorStop(0,ledColour+'00');
         highlight.addColorStop(1,ledColour+'97');
         ellipse(highlight,fit.stripX,fit.stripZ+reach/2,.5,.27+reach/2);
@@ -234,6 +261,7 @@
       const raised = fit.panelLength * sin(fit.panelTilt);
       const edge = fit.hingeZ + depth;
       rect('#081f33',-.632,fit.hingeZ,1.264,1.14);
+      for(const item of sim.cargo)carried(item);
       rect(gradient(edge,edge+raised*.55,['#000d1ec9','#000d1e00']),-.635,edge,1.27,raised*.55);
       rect(white, -.765, fit.hingeZ, 1.53, depth);
       rect('#10315a', -.701, fit.hingeZ+depth*.05, 1.402, depth*.9);
@@ -254,13 +282,15 @@
         for (let i = 0; i < 6; i++) rect('#ffe63c', -.501 + .177 * i, z - .042, .113, .074);
       }
       for (const x of [-.699, .699]) rect('#ff701e', x - .112, -.455, .224, .237);
-      rect('#ff9e21', .543, -.482, .293, .252);
-      rect(navy, .591, -.239, .187, .132);
-      rect('#398bb8', .635, -.152, .104, .055);
+      const lens=fit.lens;
+      rect('#ff9e21',lens.x-.1465,lens.z-.361,.293,.252);
+      rect(navy,lens.x-.0935,lens.z-.118,.187,.117);
+      rect('#398bb8',lens.x-.052,lens.z-.026,.104,.036);
       // The upper hub is the pivot. Show a little of the mast's height in
       // the top view so the nine lenses remain readable on a small screen.
       c.save();
       c.translate(fit.stripX,fit.stripZ);
+      c.scale(-Math.sign(fit.stripX),1);
       rect('#de510a',-.034,-.111,.11,.222);
       ellipse('#ff7921',.001,0,.067,.097);
       const rise = fit.stripLength * cos(fit.stripLean);
@@ -278,16 +308,127 @@
       }
       ellipse('#d5dde1',0,.017,.016,.016);
       c.restore();
-      for (const item of sim.trash) {
-        if (item.progress < 0) continue;
-        const t = item.progress;
-        const z = 1.47 - Math.min(1, t / .8) * 1.78 - Math.max(0, t - .8) * 1.23;
-        litter(item, 0, z, item.angle - b.yaw, Math.max(0, Math.min(1, (1 - t) * 5)));
-      }
+      for (const item of sim.trash) if (item.progress >= 0) carried(item);
       c.restore();
     }
 
-    function draw(sim) {
+    // Perspective from the physical lens for devices without WebGL. Work in
+    // 640x480 coordinates so snapshots, the feed and its tracker agree.
+    const lens=window.boatFittings.lens;
+    const focal=240/Math.tan(lens.fov*Math.PI/360), cp=cos(lens.down), sp=sin(lens.down);
+    let currentSim, output, pose, nextFrame=0;
+    function localPoint(x,z,y) {
+      const forward=z-lens.z, below=lens.y-y;
+      const depth=forward*cp+below*sp;
+      if(depth<=.055 || depth>65)return null;
+      const scale=focal/depth;
+      return {x:320-(x-lens.x)*scale,y:240+(below*cp-forward*sp)*scale,scale};
+    }
+    function point(x,z,y) {
+      const dx=x-pose.x,dz=z-pose.z;
+      return localPoint(dx*pose.c-dz*pose.s,dx*pose.s+dz*pose.c,y);
+    }
+    function projectCamera(x,z,y=.1) {
+      if(!output || !pose)return null;
+      const p=point(x,z,y);
+      if(!p || p.x<0 || p.y<0 || p.x>640 || p.y>480)return null;
+      return {x:p.x/640,y:p.y/480};
+    }
+    function frontBelt() {
+      const top=z=>.078+(1.46-z)*.396;
+      function face(color,x0,x1,z0,z1,h0,h1) {
+        const a=localPoint(x0,z0,h0), b=localPoint(x1,z0,h0);
+        const d=localPoint(x0,z1,h1), e=localPoint(x1,z1,h1);
+        polygon(color,[a.x,a.y,b.x,b.y,e.x,e.y,d.x,d.y]);
+      }
+      const strip=(color,x0,x1,h=0)=>face(color,x0,x1,1.46,.15,top(1.46)+h,top(.15)+h);
+      strip('#00ae99',-.557,.557);
+      for(let j=-5;j<=5;j++)strip('#2cc7ae',j*.09,j*.09+.008);
+      for(let z=1.41-belt;z>.17;z-=.636) {
+        const y=top(z);
+        face('#e49318',-.52,.52,z,z-.025,y+.05,y);
+        for(let j=0;j<6;j++) {
+          const x=-.51+j*.18;
+          face(gold,x,x+.115,z,z-.024,y+.102,y+.035);
+        }
+      }
+      for(const side of [-1,1]) {
+        strip('#6c8999',side*.557,side*.638,.018);
+        strip(white,side*.557,side*.638,.04);
+        face('#e7f0f7',side*.63,side*.81,1.51,.15,.152,.35);
+        face('#abc5d6',side*.794,side*.81,1.51,.15,.16,.36);
+      }
+    }
+    function snapCamera() {
+      if(!output || !currentSim)return null;
+      const sim=currentSim, b=sim.boat;
+      pose={x:b.x,z:b.z,c:cos(b.yaw),s:sin(b.yaw)};
+      c=output.getContext('2d');
+      c.setTransform(output.width/640,0,0,output.height/480,0,0);
+      const horizon=240-focal*sp/cp;
+      rect(gradient(0,horizon,['#72c4fa','#ceebf6']),0,0,640,horizon+1);
+      for(let k=0;k<2;k++){
+        const ridge=[-5,horizon+1];
+        for(let x=-5;x<=645;x+=10) {
+          const a=b.yaw-Math.atan((x-320)/focal);
+          ridge.push(x,horizon-30+11*k+9*sin(11*a+k)+5*cos(29*a));
+        }
+        polygon(k?'#83bbc6':'#accfd8',[...ridge,645,horizon+1]);
+      }
+      rect(gradient(horizon,480,['#aadfdf','#37c3c7','#1fa7bf']),0,horizon,640,480-horizon);
+      for(const g of glints) {
+        const p=point(g.x,g.z,.01);
+        if(!p || p.x<0 || p.y>480 || p.x>640)continue;
+        const len=Math.min(48,p.scale*g.len*.55);
+        line('rgba(245,255,255,'+(.26+.19*sin(sim.time+g.phase))+')',1.4,p.x-len,p.y,p.x+len,p.y);
+      }
+      // Render the same two winding shores from far to near.
+      const banks=[];
+      for(const side of [-1,1])for(let k=-72;k<=72;k++) {
+        const x=k*.59,z=sim.shore(x,side);
+        const p=point(x,z,0);
+        if(!p || p.x < -p.scale || p.x>640+p.scale || p.y>610)continue;
+        banks.push({...p,k,side});
+      }
+      banks.sort((a,b)=>a.scale-b.scale);
+      for(const {x,y,scale:s,k,side} of banks) {
+        c.globalAlpha=Math.min(1,.45+s*.023);
+        ellipse('#dcb67a',x,y-.11*s,s*.71,s*.13);
+        ellipse('#86bd50',x,y-.28*s,s*.74,s*.22);
+        const r=(.54+.14*sin(k*5.6+side))*s;
+        ellipse('#27875b',x,y-.24*s-r,r*1.1,r*1.18);
+        ellipse(k%2?'#77ba50':'#51a54b',x-r*.19,y-.29*s-r*1.22,r*.83,r*.92);
+      }
+      c.globalAlpha=1;
+      const dock=point(sim.dockX,sim.shore(sim.dockX,-1)+1.5,.14);
+      if(dock && dock.y<540) {
+        const {x,y,scale:s}=dock;
+        rect('#996034',x-.68*s,y-.09*s,1.36*s,.18*s);
+        for(const side of [-1,1])rect('#71462e',x+side*.6*s-.056*s,y-.27*s,.112*s,.46*s);
+      }
+      const visible=[];
+      for(const item of sim.trash) {
+        const load=item.progress>=0?window.boatFittings.carriedPose(item):null;
+        const p=load ? localPoint(load.x,load.z,load.y) : point(item.x,item.z,.1);
+        if(!p || p.x<-.4*p.scale || p.x>640+.4*p.scale || p.y>480+.3*p.scale)continue;
+        visible.push({item,p,load});
+      }
+      visible.sort((a,b)=>a.p.scale-b.p.scale);
+      for(const {item,p,load} of visible)if(!load)litter(item,p.x,p.y,.25*sin(item.angle-b.yaw),p.scale);
+      frontBelt();
+      for(const {item,p,load} of visible)if(load)litter(item,p.x,p.y,load.roll,p.scale*load.scale);
+      c=screen;
+      nextFrame=performance.now()+125;
+      return output;
+    }
+    function setCamera(canvas) {
+      output=canvas;
+      pose=null;
+      nextFrame=0;
+      if(output && currentSim)snapCamera();
+    }
+    function draw(sim,{binCanvas=null,layer=0}={}) {
+      currentSim=sim;
       if (!sx) resize(sim);
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(landscape, 0, 0);
@@ -305,8 +446,10 @@
         litter(item, item.x, item.z + wave * .017, item.angle + .052 * wave, 1);
       }
       robot(sim, lastTime == null ? 0 : Math.max(0, Math.min(.1, sim.time - lastTime)));
+      if(binCanvas)captureBin(sim,binCanvas,layer);
+      if(output && performance.now()>=nextFrame)snapCamera();
       lastTime = sim.time;
     }
-    return { resize, draw };
+    return { resize, draw, setCamera, snapCamera, projectCamera };
   };
 })();

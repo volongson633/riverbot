@@ -134,6 +134,41 @@ function aimKeys() {
   $('stop').onclick=stop;
   $('pause').onclick=()=>pause(true);
   $('resume').onclick=()=>sim.done?reset():pause(false);
+  let binCount=-1, binUntil=-1, nextBinFrame=0;
+  function binFrame(){
+    const changed=binCount!==sim.count;
+    const falling=sim.trash.some(item=>item.progress>=.76);
+    if(falling || (changed && sim.count)){
+      $('binPeek').classList.toggle('at-right',sim.boat.x < -.25*sim.w);
+      binUntil=sim.time+2.3;
+    }
+    $('binPeek').hidden=sim.paused||sim.done||sim.time>=binUntil;
+    if(!changed && (!falling || sim.time<nextBinFrame))return null;
+    binCount=sim.count;
+    nextBinFrame=sim.time+1/20;
+    set('inspectBin','aria-label','Xem thùng rác, đã gom '+sim.count+' trên '+sim.capacity+' món');
+    return $('binView');
+  }
+  const layerButtons=document.querySelectorAll('[data-layer]');
+  function showLayer(layer){
+    for(const button of layerButtons)button.setAttribute('aria-pressed',String(+button.dataset.layer===layer));
+    river.draw(sim,{binCanvas:$('binDetail'),layer});
+    const inventory=sim.cargo.filter(item=>sim.inLayer(item,layer));
+    const cans=inventory.filter(item=>item.type==='can').length;
+    const bags=inventory.filter(item=>item.type==='bag').length;
+    const bottles=inventory.length-cans-bags;
+    put('binSummary',sim.count ? bottles+' chai · '+cans+' lon · '+bags+' túi' :
+      sim.trash.some(item=>item.progress>=.8) ? 'Rác đang rơi vào thùng.' : 'Thùng đang trống.');
+  }
+  for(const button of layerButtons)button.onclick=()=>showLayer(+button.dataset.layer);
+  function inspectBin(){
+    release();
+    put('binTitle','Bên trong thùng · '+sim.count+' / '+sim.capacity);
+    $('binLayers').hidden=sim.count<=6;
+    showLayer(0);
+    $('binDialog').showModal();
+  }
+  $('inspectBin').onclick=$('binPeek').onclick=$('inspectEnd').onclick=inspectBin;
   $('help').onclick=()=>{release();$('guide').showModal()};
   $('reset').onclick=()=>{release();$('restart').showModal()};
   $('confirmReset').onclick=()=>{$('restart').close();reset()};
@@ -221,10 +256,7 @@ function aimKeys() {
   };
   function announce(type,value){
     if(type==='hint')toast(value);
-    if(type==='pickup'){
-      bubble();
-      if(value<sim.capacity)toast('Đã gom '+value+' / '+sim.capacity,940);
-    }
+    if(type==='pickup')bubble();
     if(type==='end'){
       if(sim.count===sim.capacity){
         playAlert();
@@ -258,6 +290,7 @@ function aimKeys() {
     $('simStatus').classList.toggle('idle',sim.paused||sim.power<=0||current==='stop');
     $('simStatus').querySelector('span').textContent=sim.done?(sim.power<=0?'Hết pin':'Hoàn thành'):sim.paused?'Đã tạm dừng':current==='stop'?'Đã dừng':'Đang hoạt động';
     $('overlay').hidden=!frozen;
+    $('inspectEnd').hidden=!sim.count;
     if(frozen){
       $('overlayIcon').innerHTML=icon(filled?'check':sim.done?'battery':'pause');
       put('overlayTitle',filled?'Đã làm sạch dòng sông!':sim.done?'Thuyền đã hết pin':'Đã tạm dừng');
@@ -273,6 +306,7 @@ function aimKeys() {
 
   function reset(){
     release();toast('');sim.reset();current='manual';
+    binCount=binUntil=-1;nextBinFrame=0;
     $('straightSeconds').value=10;$('turnSeconds').value=4;
     camera.reset();setLed('off');sync();
   }
@@ -390,8 +424,7 @@ function aimKeys() {
       $('target').style.left=(50+mark.x/sim.w*50)+'%';
       $('target').style.top=(50+mark.z/sim.h*50)+'%';
       $('target').classList.toggle('locked',locked);
-      projected=river.projectCamera?.(mark.x,mark.z);
-      if(!river.projectCamera)projected={x:.5+mark.x/(2*sim.w),y:.5+mark.z/(2*sim.h)};
+      projected=river.projectCamera(mark.x,mark.z);
       if(projected && camera.active){
         $('marker').style.left=projected.x*100+'%';
         $('marker').style.top=projected.y*100+'%';
@@ -428,7 +461,7 @@ function aimKeys() {
     }
     if(now-audioTick>100){audioFrame(frozen);audioTick=now}
     if(dirty){
-      river.draw(sim);
+      river.draw(sim,{binCanvas:binFrame()});
       camera.tick();
       hud();
       dirty=false;

@@ -7,11 +7,46 @@
   const navy = 0x123650, ink = 0x082238, blue = 0x1b6188;
   const yellow = 0xffca16, amber = 0xf69709, orange = 0xff650e;
   const beltBlue = 0x00ac96, beltDark = 0x037d79, beltEdge = 0x58e4c6;
-  // A viewer at the bow (+Z) looking aft sees the negative X hub on the left.
+  const rollerY = 0.014, rollerZ = 1.443, rise = 0.704, run = 1.777;
+  const angle = Math.atan2(rise, run), length = Math.hypot(rise, run);
+  const sin = Math.sin(angle), cos = Math.cos(angle), radius = 0.067;
+  const beltY = (s, h) => rollerY + s * sin + h * cos;
+  const beltZ = (s, h) => rollerZ - s * cos + h * sin;
+
+  // Positions are local to the boat. The same arc and landing places drive
+  // the main view, the cutaway and the lightweight canvas renderer.
+  function carriedPose(item) {
+    const {slot,progress:t,offset,type} = item;
+    const side = slot%2 ? 1 : -1, row = Math.floor(slot%6/2), layer = Math.floor(slot/6);
+    const lift = Math.min(1,t/.8), drop = Math.max(0,(t-.8)/.2);
+    const air = Math.min(1,drop/.84), settle = Math.max(0,(drop-.84)/.16);
+    const travel = 1-(1-drop)**1.45;
+    const across = offset*(1-lift) + side*.135*lift;
+    const landingX = side*.293 + .009*Math.sin(slot*5);
+    const landingZ = -.639 - row*.298 + .008*Math.cos(slot*4);
+    const landingY = .423 + (type==='bag' ? .086 : type==='can' ? .111 : .101) + layer*.217;
+    const top = beltY(length*lift,radius)+.127;
+    const rear = beltZ(length*lift,radius);
+    const impact = .023*Math.sin(PI*settle);
+    const scale = 1-.14*lift;
+    return {
+      x:across+(landingX-across)*travel,
+      y:top+(landingY-top)*air*air+.16*air*(1-air)+impact,
+      z:rear+(landingZ-rear)*travel,
+      pitch:angle*(1-travel)+.43*Math.sin(PI*drop),
+      yaw:item.angle*.17*(1-travel)+(.09*Math.sin(1.5+slot*3.8)+(slot%3===1 ? PI : 0))*travel,
+      roll:.12*side*Math.sin(PI*drop),
+      scale, depth:type==='bag' ? scale-.40*travel : scale,
+      height:type==='bag' ? scale+.69*travel : scale
+    };
+  }
+  // Looking aft from the bow (+Z), the lens is on the left, the LED on the right.
   // Share the same mounting points and colours with the top-down canvas view.
   const fittings = window.boatFittings = Object.freeze({
     panelTilt: PI / 6, hingeZ: -1.51, panelLength: 0.875,
-    stripX: -0.856, stripY: 0.72, stripZ: -0.334,
+    lens: Object.freeze({x:-0.684, y:1.034, z:-0.121, down:6*PI/180, fov:70}),
+    carriedPose,
+    stripX: 0.856, stripY: 0.72, stripZ: -0.334,
     stripLength: 0.90, stripLean: 20 * PI / 180,
     colours: Object.freeze({ off:'#eee9d8', white:'#ffffff', red:'#ff2922',
       green:'#1cff62', blue:'#246fff', yellow:'#ffdf16' }),
@@ -71,11 +106,6 @@
     const chassis = batch();
     const { box, cylinder, side } = chassis;
     const wheels = [];
-    const rollerY = 0.014, rollerZ = 1.443, rise = 0.704, run = 1.777;
-    const angle = Math.atan2(rise, run), length = Math.hypot(rise, run);
-    const sin = Math.sin(angle), cos = Math.cos(angle), radius = 0.067;
-    const beltY = (s, h) => rollerY + s * sin + h * cos;
-    const beltZ = (s, h) => rollerZ - s * cos + h * sin;
     function along(c, w, h, d, x, s, offset) {
       box(c, w, h, d, x, beltY(s, offset), beltZ(s, offset), angle);
     }
@@ -140,15 +170,15 @@
       box(navy, 0.189, 0.062, 0.245, x, 0.535, hubZ);
       box(orange, 0.155, 0.208, 0.184, x, 0.645, hubZ);
       cylinder(orange, 0.122, 0.214, sign * 0.718, hubY, hubZ, 'x', 24);
-      if (sign < 0) {
+      if (sign === Math.sign(fittings.stripX)) {
         // The orange end plate carries the foot of the upright LED channel.
-        cylinder(orange, 0.12, 0.031, -0.837, hubY, hubZ, 'x', 24);
+        cylinder(orange, 0.12, 0.031, sign*0.837, hubY, hubZ, 'x', 24);
         for (const offset of [-0.067, 0.067]) {
-          cylinder(silver, 0.013, 0.009, -0.855, hubY-0.055, hubZ+offset, 'x', 8);
+          cylinder(silver, 0.013, 0.009, sign*0.855, hubY-0.055, hubZ+offset, 'x', 8);
         }
       } else {
-        cylinder(navy, 0.081, 0.019, 0.832, hubY, hubZ);
-        cylinder(silver, 0.045, 0.026, 0.84, hubY, hubZ, 'x', 6);
+        cylinder(navy, 0.081, 0.019, sign*0.832, hubY, hubZ);
+        cylinder(silver, 0.045, 0.026, sign*0.84, hubY, hubZ, 'x', 6);
       }
     }
 
@@ -205,22 +235,30 @@
       cylinder(silver, 0.036, 0.068, x, y0, z0);
       cylinder(navy, 0.029, 0.056, x, y1, z1);
     }
-    // Orange front-facing camera enclosure with a rubber lens hood.
-    box(navy, 0.109, 0.193, 0.096, 0.684, 0.908, -0.337);
-    box(orange, 0.269, 0.251, 0.237, 0.684, 1.035, -0.337);
-    box(0xff8f1b, 0.289, 0.045, 0.276, 0.684, 1.16, -0.322);
-    cylinder(ink, 0.104, 0.074, 0.684, 1.034, -0.195, 'z');
-    cylinder(steel, 0.081, 0.024, 0.684, 1.034, -0.151, 'z');
-    cylinder(ink, 0.064, 0.019, 0.684, 1.034, -0.138, 'z');
-    cylinder(0x27c3fc, 0.029, 0.01, 0.684, 1.034, -0.126, 'z');
-    cylinder(white, 0.014, 0.01, 0.704, 1.055, -0.119, 'z', 8);
+    // Locate the housing and the optical viewpoint from the same glass surface.
+    const {x:cx,y:cy,z:cz,down,fov} = fittings.lens;
+    box(navy, 0.109, 0.193, 0.096, cx, cy-0.126, cz-0.216);
+    box(orange, 0.269, 0.251, 0.237, cx, cy+0.001, cz-0.216);
+    box(0xff8f1b, 0.289, 0.045, 0.276, cx, cy+0.126, cz-0.201);
+    cylinder(ink, 0.104, 0.074, cx, cy, cz-0.074, 'z');
+    cylinder(steel, 0.081, 0.024, cx, cy, cz-0.030, 'z');
+    cylinder(ink, 0.064, 0.019, cx, cy, cz-0.017, 'z');
+    cylinder(0x27c3fc, 0.029, 0.01, cx, cy, cz-0.005, 'z');
+    cylinder(white, 0.014, 0.01, cx+0.020, cy+0.021, cz+0.002, 'z', 8);
+    const onboard = new T.PerspectiveCamera(fov,4/3,0.055,65);
+    onboard.name = 'Mắt camera';
+    onboard.position.set(cx,cy,cz);
+    onboard.rotation.set(-down,PI,0,'YXZ');
+    onboard.layers.enable(1);
+    group.add(onboard);
     // A single orange U-channel rises from the outboard face of the upper
     // roller housing. Its local Y axis leans forward toward the bow.
     const strip = new T.Group();
-    strip.name = 'Thanh LED trái nhìn từ mũi';
+    strip.name = 'Thanh LED phải nhìn từ mũi';
     const {stripX, stripY, stripZ, stripLength, stripLean} = fittings;
     strip.position.set(stripX, stripY, stripZ);
-    strip.rotation.set(stripLean, -PI / 5, 0);
+    const outboard=Math.sign(stripX);
+    strip.rotation.set(stripLean, outboard*PI / 5, 0);
     const channel = batch();
     channel.box(orange, 0.112, stripLength, 0.024, 0, stripLength/2, 0);
     for (const side of [-1, 1]) {
@@ -233,8 +271,8 @@
     strip.add(channel.mesh('Nẹp cam của thanh LED', finish));
     const socket = strip.localToWorld(new T.Vector3(0,0.082,0.045));
     const lead = new T.CatmullRomCurve3([
-      socket, new T.Vector3(-0.919,0.749,-0.294), new T.Vector3(-0.901,0.687,-0.410),
-      new T.Vector3(-0.831,0.656,-0.481), new T.Vector3(-0.743,0.663,-0.507)
+      socket, new T.Vector3(outboard*0.919,0.749,-0.294), new T.Vector3(outboard*0.901,0.687,-0.410),
+      new T.Vector3(outboard*0.831,0.656,-0.481), new T.Vector3(outboard*0.743,0.663,-0.507)
     ]);
     chassis.add(new T.TubeGeometry(lead,18,0.009,6,false),0x14191d,0,0,0);
     group.add(chassis.mesh('Thân thuyền', finish));
@@ -320,14 +358,7 @@
           beltZ(s, 0) + radius * Math.sin(m.rotation.x));
       }
     }
-    function beltAt(t) {
-      const progress = T.MathUtils.clamp(t, 0, 1);
-      const s = length * Math.min(progress / 0.8, 1);
-      const drop = Math.max(0, (progress - 0.8) / 0.2);
-      return new T.Vector3(0, beltY(s, radius) + 0.105 * drop - 0.448 * drop ** 2,
-        beltZ(s, radius) - 0.246 * drop);
-    }
     update(0, 0, 0, false, false);
-    return { group, update, beltAt, strip, solarPanel };
+    return { group, update, strip, solarPanel, onboard };
   };
 })();

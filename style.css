@@ -28,6 +28,24 @@
 .readout strong{font-weight:600;font-variant-numeric:tabular-nums}
 .readout>span+span{border-left:1px solid #ffffff4d;padding-left:14px}
 .readout i{margin-right:5px}
+#inspectBin{display:flex;align-items:center;gap:4px;border:0;background:transparent;padding:7px 0;color:inherit;line-height:1.25;white-space:nowrap}
+#inspectBin i:last-child,#binPeek i{margin:0 0 0 2px;display:inline-flex}
+#inspectBin i:last-child svg,#binPeek svg{width:13px;height:13px}
+#inspectBin:hover,#inspectBin:focus-visible{color:#8ff4df}
+#binPeek{display:block;position:absolute;left:var(--hud);bottom:calc(var(--hud) + var(--bt) + 7px);border:0;
+  padding:4px;width:clamp(96px,min(27vw,calc(var(--river)*.75 - 76px)),174px);height:auto;color:white}
+#binPeek.at-right{left:auto;right:var(--hud);bottom:auto;top:calc(var(--hud) + var(--bt) + 7px)}
+#binPeek span{display:flex;justify-content:space-between;align-items:center;padding:1px 4px 4px;font-size:12px;font-weight:600}
+#binPeek canvas,#binDetail{display:block;width:100%;height:auto;border-radius:8px;aspect-ratio:4/3}
+#binDialog{width:min(92vw,520px);max-height:92dvh;border:1px solid #454545;border-radius:14px;
+  background:#191b1d;color:white;padding:18px;overflow:auto}
+#binDetail{margin-top:14px;object-fit:contain;max-height:58dvh;background:#0e2332}
+#binSummary{margin:12px 0 0;text-align:center;color:#d0e8e8;font-size:.96rem}
+#binLayers:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:12px}
+#binLayers button{padding:9px 2px;font-size:.875rem;border-color:#45616a;background:#203139}
+#binLayers button[aria-pressed="true"]{background:#1f78ce;color:#fff;border-color:#519de4;font-weight:600}
+.overlay-actions{display:flex;gap:9px}
+.scene .overlay-actions button{padding:10px 18px}
 #powerIcon{color:#5af3a9}
 #powerIcon svg{width:24px;height:24px}
 .compass{position:absolute;bottom:var(--hud);right:var(--hud);width:73px;height:73px;border-radius:50%;background:#102f40ad;user-select:none}
@@ -125,7 +143,9 @@ body.fullscreen .scene{border-radius:0}
  .actions{gap:5px}
  #pause{width:34px}
  #time{font-size:.87rem;padding:0 10px}
- .readout{gap:8px;padding:0 10px;font-size:.78rem;height:32px}
+ .readout{gap:7px;padding:0 8px;font-size:.78rem;height:32px}
+ #binPeek span{font-size:11px}
+ #inspectBin{gap:2px}
  .readout>span+span{padding-left:8px}
  .readout i{margin-right:1px}
  #powerIcon svg{width:20px}
@@ -137,6 +157,10 @@ body.fullscreen .scene{border-radius:0}
  .overlay p{font-size:.88rem}
  #overlayIcon svg{width:27px;height:27px}
  .dashboard button,.dashboard input,.dashboard summary{scroll-margin-top:calc(var(--river) + 12px)}
+}
+@media (max-width:360px) {
+ #inspectBin i:last-child{display:none}
+ .scene .overlay-actions button{padding:8px 12px}
 }
 @media(max-height:520px){
   #console{position:static}
