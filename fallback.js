@@ -192,6 +192,7 @@
       const b = sim.boat;
       const fit = window.boatFittings;
       const ledColour = fit.colours[sim.light ? sim.rgb || 'white' : 'off'] || '#ffffff';
+      const reach = fit.stripLength * sin(fit.stripLean);
       left += dt * b.left * 2.3;
       right += dt * b.right * 2.3;
       if (sim.belt) belt = (belt + dt * 1.42) % .636;
@@ -203,7 +204,7 @@
         const highlight = c.createLinearGradient(-1.4,0,-.78,0);
         highlight.addColorStop(0,ledColour+'00');
         highlight.addColorStop(1,ledColour+'97');
-        ellipse(highlight,-.82,fit.stripZ,.58,fit.stripSpan*.6);
+        ellipse(highlight,fit.stripX,fit.stripZ+reach/2,.5,.27+reach/2);
       }
       for (const sign of [-1, 1]) {
         const x = sign * .715;
@@ -256,18 +257,27 @@
       rect('#ff9e21', .543, -.482, .293, .252);
       rect(navy, .591, -.239, .187, .132);
       rect('#398bb8', .635, -.152, .104, .055);
-      const sx = fit.stripX, z0 = fit.stripZ-fit.stripSpan/2;
-      rect(navy, sx-.056, z0-.04, .112, fit.stripSpan+.08);
-      if(sim.light)rect(ledColour+'59',sx-.119,z0,.238,fit.stripSpan);
-      rect(ledColour,sx-.0435,z0,.087,fit.stripSpan);
+      // The upper hub is the pivot. Show a little of the mast's height in
+      // the top view so the nine lenses remain readable on a small screen.
+      c.save();
+      c.translate(fit.stripX,fit.stripZ);
+      rect('#de510a',-.034,-.111,.11,.222);
+      ellipse('#ff7921',.001,0,.067,.097);
+      const rise = fit.stripLength * cos(fit.stripLean);
+      c.rotate(.35);
+      const height = reach + .33*rise, active = height-.075;
+      rect('#ff701e',-.061,0,.122,height);
+      rect('#151c20',-.042,.059,.084,active);
       const n = fit.count(sim.ledCount);
-      // Once individual emitters are smaller than a pixel, draw a continuous line.
-      if (n>64) rect('#ffffff69',sx-.025,z0,.05,fit.stripSpan);
+      if(sim.light)rect(ledColour+'59',-.119,.059,.238,active);
+      if (n>64) rect(ledColour,-.029,.059,.058,active);
       else for(let i=0;i<n;i++) {
-        const span = fit.stripSpan/n;
-        const emitter = Math.min(.055,span*.72);
-        rect('#ffffffac',sx-.028,z0+(i+.5)*span-emitter/2,.056,emitter);
+        const step = active/n;
+        const emitter = Math.min(.055,step*.72);
+        rect(ledColour,-.029,.059+(i+.5)*step-emitter/2,.058,emitter);
       }
+      ellipse('#d5dde1',0,.017,.016,.016);
+      c.restore();
       for (const item of sim.trash) {
         if (item.progress < 0) continue;
         const t = item.progress;

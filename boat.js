@@ -7,12 +7,13 @@
   const navy = 0x123650, ink = 0x082238, blue = 0x1b6188;
   const yellow = 0xffca16, amber = 0xf69709, orange = 0xff650e;
   const beltBlue = 0x00ac96, beltDark = 0x037d79, beltEdge = 0x58e4c6;
-  // A viewer at the bow (+Z) looking aft sees the negative X rail on the left.
+  // A viewer at the bow (+Z) looking aft sees the negative X hub on the left.
   // Share the same mounting points and colours with the top-down canvas view.
   const fittings = window.boatFittings = Object.freeze({
     panelTilt: PI / 6, hingeZ: -1.51, panelLength: 0.875,
-    stripX: -0.602, stripZ: 0.6, stripSpan: 1.52,
-    colours: Object.freeze({ off:'#95acba', white:'#ffffff', red:'#ff2922',
+    stripX: -0.856, stripY: 0.72, stripZ: -0.334,
+    stripLength: 0.90, stripLean: 20 * PI / 180,
+    colours: Object.freeze({ off:'#eee9d8', white:'#ffffff', red:'#ff2922',
       green:'#1cff62', blue:'#246fff', yellow:'#ffdf16' }),
     count: n => Number.isInteger(n) && n >= 1 && n <= 3200 ? n : 9
   });
@@ -60,7 +61,7 @@
       m.castShadow = m.receiveShadow = true;
       return m;
     }
-    return { box, cylinder, side, mesh };
+    return { add, box, cylinder, side, mesh };
   }
 
   window.createBoat = function createBoat() {
@@ -135,11 +136,20 @@
       for (const s of [0.10, length * 0.5, length - 0.10]) {
         along(steel, 0.029, 0.01, 0.037, sign * 0.597, s, 0.107);
       }
-      box(navy, 0.189, 0.062, 0.245, x, 0.535, -0.334);
-      box(orange, 0.155, 0.208, 0.184, x, 0.645, -0.334);
-      cylinder(orange, 0.122, 0.214, sign * 0.718, 0.72, -0.334);
-      cylinder(navy, 0.081, 0.019, sign * 0.832, 0.72, -0.334);
-      cylinder(silver, 0.045, 0.026, sign * 0.84, 0.72, -0.334, 'x', 6);
+      const {stripY: hubY, stripZ: hubZ} = fittings;
+      box(navy, 0.189, 0.062, 0.245, x, 0.535, hubZ);
+      box(orange, 0.155, 0.208, 0.184, x, 0.645, hubZ);
+      cylinder(orange, 0.122, 0.214, sign * 0.718, hubY, hubZ, 'x', 24);
+      if (sign < 0) {
+        // The orange end plate carries the foot of the upright LED channel.
+        cylinder(orange, 0.12, 0.031, -0.837, hubY, hubZ, 'x', 24);
+        for (const offset of [-0.067, 0.067]) {
+          cylinder(silver, 0.013, 0.009, -0.855, hubY-0.055, hubZ+offset, 'x', 8);
+        }
+      } else {
+        cylinder(navy, 0.081, 0.019, 0.832, hubY, hubZ);
+        cylinder(silver, 0.045, 0.026, 0.84, hubY, hubZ, 'x', 6);
+      }
     }
 
     // Turquoise mesh and its return path around the rollers.
@@ -204,27 +214,38 @@
     cylinder(ink, 0.064, 0.019, 0.684, 1.034, -0.138, 'z');
     cylinder(0x27c3fc, 0.029, 0.01, 0.684, 1.034, -0.126, 'z');
     cylinder(white, 0.014, 0.01, 0.704, 1.055, -0.119, 'z', 8);
-    group.add(chassis.mesh('Thân thuyền', finish));
-
-    // One RGB channel on the sloping rail. Keep the strip and its halo
-    // in the rail's local coordinates as the hull turns, pitches and rolls.
+    // A single orange U-channel rises from the outboard face of the upper
+    // roller housing. Its local Y axis leans forward toward the bow.
     const strip = new T.Group();
     strip.name = 'Thanh LED trái nhìn từ mũi';
-    const stripLength = fittings.stripSpan / cos;
-    const stripY = rollerY + (rollerZ - fittings.stripZ) * Math.tan(angle) + 0.131 / cos;
-    strip.position.set(fittings.stripX, stripY, fittings.stripZ);
-    strip.rotation.x = angle;
-    const rail = batch();
-    rail.box(navy, 0.112, 0.05, stripLength + 0.08, 0, 0, 0);
-    for (const end of [-1,1]) {
-      rail.box(silver, 0.112, 0.058, 0.04, 0, 0.002, end * (stripLength/2 + 0.02));
+    const {stripX, stripY, stripZ, stripLength, stripLean} = fittings;
+    strip.position.set(stripX, stripY, stripZ);
+    strip.rotation.set(stripLean, -PI / 5, 0);
+    const channel = batch();
+    channel.box(orange, 0.112, stripLength, 0.024, 0, stripLength/2, 0);
+    for (const side of [-1, 1]) {
+      channel.box(orange, 0.014, stripLength, 0.026, side*0.049, stripLength/2, 0.024);
     }
-    strip.add(rail.mesh('Nẹp thanh LED', finish));
-    const lens = new T.MeshStandardMaterial({roughness:0.42, color:fittings.colours.off});
-    const diffuser = new T.Mesh(new T.BoxGeometry(0.087,0.018,stripLength),lens);
-    diffuser.position.y=0.03;
-    strip.add(diffuser);
-    const cores = new T.MeshBasicMaterial({color:0xf7fbfa});
+    channel.box(orange, 0.09, 0.014, 0.026, 0, stripLength-0.007, 0.024);
+    channel.box(orange, 0.09, 0.08, 0.026, 0, 0.04, 0.024);
+    channel.cylinder(silver, 0.016, 0.009, 0, 0.032, 0.04, 'z', 8);
+    channel.box(white, 0.052, 0.025, 0.029, 0, 0.083, 0.031);
+    strip.add(channel.mesh('Nẹp cam của thanh LED', finish));
+    const socket = strip.localToWorld(new T.Vector3(0,0.082,0.045));
+    const lead = new T.CatmullRomCurve3([
+      socket, new T.Vector3(-0.919,0.749,-0.294), new T.Vector3(-0.901,0.687,-0.410),
+      new T.Vector3(-0.831,0.656,-0.481), new T.Vector3(-0.743,0.663,-0.507)
+    ]);
+    chassis.add(new T.TubeGeometry(lead,18,0.009,6,false),0x14191d,0,0,0);
+    group.add(chassis.mesh('Thân thuyền', finish));
+
+    const start = 0.094, span = stripLength-start-0.017, mid = start + span/2;
+    const pcb = new T.MeshStandardMaterial({roughness:0.7, color:0x11181b});
+    const ribbon = new T.Mesh(new T.BoxGeometry(0.079,span,0.008),pcb);
+    ribbon.name = 'Mạch LED';
+    ribbon.position.set(0,mid,0.016);
+    strip.add(ribbon);
+    const cores = new T.MeshBasicMaterial();
     const leds = new T.InstancedMesh(new T.BoxGeometry(1,1,1),cores,3200);
     leds.name = 'Dải LED RGB';
     leds.count = 0;
@@ -238,19 +259,23 @@
     const halo = new T.DataTexture(pixels,32,128);
     halo.magFilter = T.LinearFilter;
     halo.needsUpdate = true;
-    const glow = new T.Mesh(new T.PlaneGeometry(0.41, stripLength + 0.3),
-      new T.MeshBasicMaterial({map:halo,transparent:true,opacity:0.53,depthWrite:false,blending:T.AdditiveBlending}));
-    glow.rotation.x = -PI/2;
-    glow.position.y = 0.052;
+    const glow = new T.Mesh(new T.PlaneGeometry(0.36, span + 0.18),
+      new T.MeshBasicMaterial({map:halo,side:T.DoubleSide,transparent:true,opacity:0.62,
+        depthWrite:false,blending:T.AdditiveBlending}));
+    glow.position.set(0,mid,0.038);
+    // Keep the coloured spill visible from the side, even at grazing angles.
+    const sideGlow = new T.Mesh(glow.geometry,glow.material);
+    sideGlow.rotation.y = PI/2;
+    glow.add(sideGlow);
     strip.add(glow);
     group.add(strip);
     let lastColour;
     function setStrip(colour, count) {
       const n = fittings.count(count);
       if (leds.count !== n) {
-        const step = stripLength/n, matrix = new T.Matrix4();
-        matrix.makeScale(0.058,0.008,Math.min(0.063,0.75*step));
-        for(let i=0;i<n;i++)leds.setMatrixAt(i,matrix.setPosition(0,0.041,(i+0.5)*step-stripLength/2));
+        const step = span/n, matrix = new T.Matrix4();
+        matrix.makeScale(0.052,Math.min(0.052,0.72*step),0.013);
+        for(let i=0;i<n;i++)leds.setMatrixAt(i,matrix.setPosition(0,start+(i+0.5)*step,0.0265));
         leds.count=n;
         leds.instanceMatrix.needsUpdate=true;
         leds.computeBoundingSphere();
@@ -258,11 +283,11 @@
       if (lastColour===colour) return;
       lastColour=colour;
       const lit = colour!=='off';
-      lens.color.set(fittings.colours[colour] || fittings.colours.white);
-      lens.emissive.copy(lens.color);
-      lens.emissiveIntensity = lit ? 0.86 : 0;
-      cores.color.copy(lens.color).lerp(new T.Color(0xffffff),lit ? 0.49 : 0.70);
-      glow.material.color.copy(lens.color);
+      pcb.emissive.set(fittings.colours[colour] || fittings.colours.white);
+      pcb.emissiveIntensity = lit ? 0.16 : 0;
+      cores.color.copy(pcb.emissive);
+      if (lit) cores.color.lerp(new T.Color(0xffffff),0.18);
+      glow.material.color.copy(pcb.emissive);
       glow.visible=lit;
     }
 

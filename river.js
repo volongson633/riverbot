@@ -85,11 +85,11 @@
         float ripple=abs(q.x)-.88-(1.-q.y)*.11+.065*sin(q.y*9.+t*3.)+.09*n;
         wake+=line(ripple,.012)*smoothstep(-1.6,.14,q.y)*(1.-smoothstep(.96,1.5,q.y))*(.42+.45*power);
       }
-      // A short reflection along the illuminated rail, fixed to the hull.
+      // A soft patch just outside the upper roller, below the angled LED bar.
       float dz=max(0.,abs(q.y-stripRail.y)-stripRail.z);
-      float gap=length(vec2(q.x-stripRail.x,dz));
-      float reflected=(1.-smoothstep(.13,.83,gap))*smoothstep(.62,.84,-q.x);
-      col=mix(col,stripLight.rgb,stripLight.a*reflected*(.28+.34*f));
+      float gap=length(vec2(q.x-stripRail.x,dz*1.18));
+      float reflected=(1.-smoothstep(.045,.69,gap))*smoothstep(.74,.92,-q.x);
+      col=mix(col,stripLight.rgb,stripLight.a*reflected*(.18+.26*f));
       col=mix(col,vec3(.91,1.,1.),clamp(wake,0.,.96));
       if(onboard) col=mix(col,vec3(.78,.93,.96),smoothstep(10.,36.,length(dp)));
       gl_FragColor=vec4(col,1.);
@@ -204,11 +204,12 @@
     sun.shadow.bias=-.00021;
     sun.shadow.normalBias=.016;
     scene.add(sun,new T.HemisphereLight(0xf1fbff,0xb5dbea,1.93));
-    const {stripX,stripZ,stripSpan}=window.boatFittings;
+    const {stripX,stripZ,stripLength,stripLean}=window.boatFittings;
+    const halfReach=stripLength*Math.sin(stripLean)/2;
     const uniforms={
       seconds:{value:0},dims:{value:new T.Vector2()},boatPos:{value:new T.Vector4()},
       engines:{value:new T.Vector2()},
-      stripRail:{value:new T.Vector3(stripX,stripZ,stripSpan/2)},
+      stripRail:{value:new T.Vector3(stripX,stripZ+halfReach,halfReach)},
       stripLight:{value:new T.Vector4(0,0,0,0)},onboard:{value:false}
     };
     const plane=new T.PlaneGeometry(1,1);
