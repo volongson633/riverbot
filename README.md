@@ -2,7 +2,15 @@
 
 Mô phỏng thuyền hai phao thu gom rác nổi trên sông. Phía trên là toàn cảnh dòng sông. Bên dưới là bảng điều khiển của dự án KHKT, với joystick, góc nhìn từ thuyền, băng tải và đèn LED.
 
-## Chạy thử
+## Mở mô phỏng
+
+[Chạy RiverBot trên GitHub Pages](https://volongson633.github.io/riverbot/)
+
+<a href="https://volongson633.github.io/riverbot/"><img src="RiverBot-QR.png" alt="Quét mã để mở mô phỏng RiverBot" width="235" height="235"></a>
+
+[Tải mã QR dạng PNG](https://volongson633.github.io/riverbot/RiverBot-QR.png) · [Tải bản SVG để in](https://volongson633.github.io/riverbot/RiverBot-QR.svg)
+
+## Cách lái thuyền
 
 - Chọn **Bằng tay** rồi **Bật băng tải**. Kéo joystick hoặc dùng phím mũi tên để đưa mũi thuyền có băng tải về phía rác. Thả tay để dừng lái.
 - Chọn **Tự động thu gom** để thuyền tìm và gom lần lượt 12 món rác.
