@@ -170,12 +170,16 @@ function aimKeys() {
   let current='manual',lastTarget=null,lockedAt=0,beep=false,vibrate=false,alertAudio;
   let ledCount=9;
   try{ledCount=Number(localStorage.getItem('riverbot.ledCount'))||9}catch{}
+  ledCount=window.boatFittings.count(ledCount);
+  sim.ledCount=ledCount;
   $('ledCount').value=ledCount;
   $('ledCount').max=3200;
   $('ledCount').disabled=$('saveLedCount').disabled=false;
   $('saveLedCount').onclick=()=>{
     if(!$('ledCount').reportValidity())return;
     ledCount=Number($('ledCount').value);
+    sim.ledCount=ledCount;
+    dirty=true;
     try{localStorage.setItem('riverbot.ledCount',ledCount)}catch{}
     put('ledCountInfo','Đã lưu '+ledCount+' bóng LED cho mô phỏng.');
   };

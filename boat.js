@@ -7,6 +7,15 @@
   const navy = 0x123650, ink = 0x082238, blue = 0x1b6188;
   const yellow = 0xffca16, amber = 0xf69709, orange = 0xff650e;
   const beltBlue = 0x00ac96, beltDark = 0x037d79, beltEdge = 0x58e4c6;
+  // A viewer at the bow (+Z) looking aft sees the negative X rail on the left.
+  // Share the same mounting points and colours with the top-down canvas view.
+  const fittings = window.boatFittings = Object.freeze({
+    panelTilt: PI / 6, hingeZ: -1.51, panelLength: 0.875,
+    stripX: -0.602, stripZ: 0.6, stripSpan: 1.52,
+    colours: Object.freeze({ off:'#95acba', white:'#ffffff', red:'#ff2922',
+      green:'#1cff62', blue:'#246fff', yellow:'#ffdf16' }),
+    count: n => Number.isInteger(n) && n >= 1 && n <= 3200 ? n : 9
+  });
 
   // Batch the fixed parts of each assembly into one vertex-coloured mesh.
   function batch() {
@@ -60,7 +69,6 @@
     const finish = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.06 });
     const chassis = batch();
     const { box, cylinder, side } = chassis;
-    const bulbs = batch();
     const wheels = [];
     const rollerY = 0.014, rollerZ = 1.443, rise = 0.704, run = 1.777;
     const angle = Math.atan2(rise, run), length = Math.hypot(rise, run);
@@ -121,7 +129,7 @@
       group.add(wheel);
       wheels.push(wheel);
 
-      // Conveyor guides, upper bearing blocks and twin bow lamps.
+      // Conveyor guides and upper bearing blocks.
       along(steel, 0.078, 0.125, length + 0.032, sign * 0.597, length / 2, -0.006);
       along(white, 0.076, 0.049, length + 0.02, sign * 0.597, length / 2, 0.08);
       for (const s of [0.10, length * 0.5, length - 0.10]) {
@@ -132,10 +140,6 @@
       cylinder(orange, 0.122, 0.214, sign * 0.718, 0.72, -0.334);
       cylinder(navy, 0.081, 0.019, sign * 0.832, 0.72, -0.334);
       cylinder(silver, 0.045, 0.026, sign * 0.84, 0.72, -0.334, 'x', 6);
-      box(navy, 0.166, 0.126, 0.156, x, 0.217, 1.34);
-      box(silver, 0.151, 0.10, 0.03, x, 0.217, 1.422);
-      bulbs.box(white, 0.122, 0.074, 0.021, x, 0.217, 1.44);
-      bulbs.box(white, 0.098, 0.012, 0.053, x, 0.282, 1.373);
     }
 
     // Turquoise mesh and its return path around the rollers.
@@ -159,13 +163,14 @@
     const bars = Array.from({ length: 6 }, () => bar.clone());
     group.add(...bars);
 
-    // Solar lid tilts slightly toward the bow. Grid lines are recessed silver.
-    const tilt = 0.135;
+    // Open the entire solar assembly about its stern hinge. Local +Z runs
+    // from the hinge to the raised edge of the lid, next to the conveyor.
+    const {panelTilt:tilt, hingeZ, panelLength} = fittings;
+    const hingeY = 0.804, panel = batch();
     function lid(c, w, h, d, x, y, z) {
-      box(c, w, h, d, x, 0.821 + y * Math.cos(tilt) - z * Math.sin(tilt),
-        -1.105 + z * Math.cos(tilt) + y * Math.sin(tilt), tilt);
+      panel.box(c, w, h, d, x, y, z + panelLength / 2);
     }
-    lid(white, 1.536, 0.075, 0.875, 0, 0, 0);
+    lid(white, 1.536, 0.075, panelLength, 0, 0, 0);
     lid(navy, 1.457, 0.043, 0.803, 0, 0.046, 0);
     lid(0x8ebddb, 1.373, 0.01, 0.727, 0, 0.071, 0);
     for (let i = 0; i < 8; i++) {
@@ -174,9 +179,21 @@
         lid(tint, 0.16, 0.008, 0.17, 0.17 * (i - 3.5), 0.079, 0.18 * (j - 1.5));
       }
     }
+    const solarPanel = panel.mesh('Tấm pin năng lượng mặt trời', finish);
+    solarPanel.position.set(0, hingeY, hingeZ);
+    solarPanel.rotation.x = -tilt;
+    group.add(solarPanel);
     for (const sign of [1, -1]) {
-      cylinder(steel, 0.042, 0.214, sign * 0.475, 0.762, -0.663);
-      cylinder(silver, 0.046, 0.111, sign * 0.475, 0.762, -0.663);
+      cylinder(steel, 0.046, 0.214, sign * 0.475, hingeY, hingeZ);
+      cylinder(silver, 0.05, 0.111, sign * 0.475, hingeY, hingeZ);
+      // Slim metal stays run from the bin rim to the underside of the panel.
+      const x = sign * 0.699, y0 = 0.759, z0 = -1.058;
+      const y1 = hingeY + 0.747 * Math.sin(tilt) - 0.038 * Math.cos(tilt);
+      const z1 = hingeZ + 0.747 * Math.cos(tilt) + 0.038 * Math.sin(tilt);
+      box(steel, 0.033, Math.hypot(y1-y0,z1-z0), 0.031,
+        x, (y0+y1)/2, (z0+z1)/2, Math.atan2(z1-z0,y1-y0));
+      cylinder(silver, 0.036, 0.068, x, y0, z0);
+      cylinder(navy, 0.029, 0.056, x, y1, z1);
     }
     // Orange front-facing camera enclosure with a rubber lens hood.
     box(navy, 0.109, 0.193, 0.096, 0.684, 0.908, -0.337);
@@ -187,39 +204,74 @@
     cylinder(ink, 0.064, 0.019, 0.684, 1.034, -0.138, 'z');
     cylinder(0x27c3fc, 0.029, 0.01, 0.684, 1.034, -0.126, 'z');
     cylinder(white, 0.014, 0.01, 0.704, 1.055, -0.119, 'z', 8);
-    box(navy, 0.109, 0.041, 0.117, -0.712, 0.843, -0.334);
-    cylinder(0x35ff95, 0.041, 0.058, -0.712, 0.891, -0.334, 'y', 8);
     group.add(chassis.mesh('Thân thuyền', finish));
 
-    const lampMaterial = new T.MeshStandardMaterial({ roughness: 0.38, color: 0x98dce7, emissive: 0xffe399 });
-    const lamps = bulbs.mesh('Đèn mũi thuyền', lampMaterial);
-    lamps.castShadow = false;
-    group.add(lamps);
-    const pixels = new Uint8Array(64 * 64 * 4);
-    for (let i = 0; i < 64 * 64; i++) {
-      const r = Math.hypot(i % 64 - 31.5, Math.floor(i / 64) - 31.5) / 32;
-      pixels.set([255, 243, 188, 255 * Math.max(0, 1 - r) ** 2.4], i * 4);
+    // One RGB channel on the sloping rail. Keep the strip and its halo
+    // in the rail's local coordinates as the hull turns, pitches and rolls.
+    const strip = new T.Group();
+    strip.name = 'Thanh LED trái nhìn từ mũi';
+    const stripLength = fittings.stripSpan / cos;
+    const stripY = rollerY + (rollerZ - fittings.stripZ) * Math.tan(angle) + 0.131 / cos;
+    strip.position.set(fittings.stripX, stripY, fittings.stripZ);
+    strip.rotation.x = angle;
+    const rail = batch();
+    rail.box(navy, 0.112, 0.05, stripLength + 0.08, 0, 0, 0);
+    for (const end of [-1,1]) {
+      rail.box(silver, 0.112, 0.058, 0.04, 0, 0.002, end * (stripLength/2 + 0.02));
     }
-    const halo = new T.DataTexture(pixels, 64, 64);
+    strip.add(rail.mesh('Nẹp thanh LED', finish));
+    const lens = new T.MeshStandardMaterial({roughness:0.42, color:fittings.colours.off});
+    const diffuser = new T.Mesh(new T.BoxGeometry(0.087,0.018,stripLength),lens);
+    diffuser.position.y=0.03;
+    strip.add(diffuser);
+    const cores = new T.MeshBasicMaterial({color:0xf7fbfa});
+    const leds = new T.InstancedMesh(new T.BoxGeometry(1,1,1),cores,3200);
+    leds.name = 'Dải LED RGB';
+    leds.count = 0;
+    strip.add(leds);
+    const pixels = new Uint8Array(32 * 128 * 4);
+    for (let y=0;y<128;y++) for (let x=0;x<32;x++) {
+      const side = (x-15.5)/15.5, end = Math.max(0,Math.abs(y-63.5)-53.5)/10;
+      const opacity = Math.max(0,1-Math.hypot(side,end)) ** 2;
+      pixels.set([255,255,255,Math.round(255*opacity)],(y*32+x)*4);
+    }
+    const halo = new T.DataTexture(pixels,32,128);
     halo.magFilter = T.LinearFilter;
     halo.needsUpdate = true;
-    const glow = new T.SpriteMaterial({ map: halo, depthWrite: false, blending: T.AdditiveBlending });
-    const lights = new T.Group();
-    for (const sign of [-1, 1]) {
-      const sprite = new T.Sprite(glow);
-      sprite.position.set(sign * 0.716, 0.245, 1.476);
-      sprite.scale.setScalar(0.73);
-      lights.add(sprite);
+    const glow = new T.Mesh(new T.PlaneGeometry(0.41, stripLength + 0.3),
+      new T.MeshBasicMaterial({map:halo,transparent:true,opacity:0.53,depthWrite:false,blending:T.AdditiveBlending}));
+    glow.rotation.x = -PI/2;
+    glow.position.y = 0.052;
+    strip.add(glow);
+    group.add(strip);
+    let lastColour;
+    function setStrip(colour, count) {
+      const n = fittings.count(count);
+      if (leds.count !== n) {
+        const step = stripLength/n, matrix = new T.Matrix4();
+        matrix.makeScale(0.058,0.008,Math.min(0.063,0.75*step));
+        for(let i=0;i<n;i++)leds.setMatrixAt(i,matrix.setPosition(0,0.041,(i+0.5)*step-stripLength/2));
+        leds.count=n;
+        leds.instanceMatrix.needsUpdate=true;
+        leds.computeBoundingSphere();
+      }
+      if (lastColour===colour) return;
+      lastColour=colour;
+      const lit = colour!=='off';
+      lens.color.set(fittings.colours[colour] || fittings.colours.white);
+      lens.emissive.copy(lens.color);
+      lens.emissiveIntensity = lit ? 0.86 : 0;
+      cores.color.copy(lens.color).lerp(new T.Color(0xffffff),lit ? 0.49 : 0.70);
+      glow.material.color.copy(lens.color);
+      glow.visible=lit;
     }
-    group.add(lights);
 
     const arc = radius * PI, loop = 2 * (length + arc);
     let phase = 0.165;
-    function update(dt, left, right, belt, light, time) {
+    function update(dt, left, right, belt, light, rgb, ledCount) {
       wheels[0].rotation.x += left * dt * 8;
       wheels[1].rotation.x += right * dt * 8;
-      lights.visible = !!light;
-      lampMaterial.emissiveIntensity = light ? 2 : 0;
+      setStrip(light ? rgb || 'white' : 'off', ledCount);
       if (belt) phase = (phase + length * dt / 1.25) % loop;
       for (let i = 0; i < bars.length; i++) {
         const m = bars[i];
@@ -250,7 +302,7 @@
       return new T.Vector3(0, beltY(s, radius) + 0.105 * drop - 0.448 * drop ** 2,
         beltZ(s, radius) - 0.246 * drop);
     }
-    update(0, 0, 0, false, false, 0);
-    return { group, update, beltAt };
+    update(0, 0, 0, false, false);
+    return { group, update, beltAt, strip, solarPanel };
   };
 })();

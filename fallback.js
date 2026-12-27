@@ -190,6 +190,8 @@
 
     function robot(sim, dt) {
       const b = sim.boat;
+      const fit = window.boatFittings;
+      const ledColour = fit.colours[sim.light ? sim.rgb || 'white' : 'off'] || '#ffffff';
       left += dt * b.left * 2.3;
       right += dt * b.right * 2.3;
       if (sim.belt) belt = (belt + dt * 1.42) % .636;
@@ -197,6 +199,12 @@
       c.translate(b.x, b.z);
       c.rotate(-b.yaw);
       rect('rgba(2,64,80,.26)', -.725, -1.444, 1.66, 3.1);
+      if (sim.light) {
+        const highlight = c.createLinearGradient(-1.4,0,-.78,0);
+        highlight.addColorStop(0,ledColour+'00');
+        highlight.addColorStop(1,ledColour+'97');
+        ellipse(highlight,-.82,fit.stripZ,.58,fit.stripSpan*.6);
+      }
       for (const sign of [-1, 1]) {
         const x = sign * .715;
         const wheel = sign > 0 ? left : right;
@@ -210,15 +218,9 @@
           }
           c.globalAlpha = 1;
         }
-        if (sim.light) {
-          polygon(gradient(1.42, 3.44, ['rgba(255,247,170,.65)', 'rgba(255,247,170,0)']),
-            [x - .07, 1.42, x + .07, 1.42, x + .69, 3.44, x - .69, 3.44]);
-        }
         rect(navy, x - .099, -1.565, .198, 3.12);
         rect(white, x - .09, -1.52, .18, 2.99);
         rect('#ceebf1', x + sign * .058 - .022, -.16, .044, 1.47);
-        rect(navy, x - .08, 1.294, .16, .155);
-        rect(sim.light ? '#fffbc7' : '#92d9ec', x - .064, 1.351, .128, .074);
         rect('#e57d0d', sign * .967 - .135, -1.353, .27, .65);
         for (let j = 0; j < 5; j++) {
           const p = ((wheel + j * .2) % 1 + 1) % 1;
@@ -226,13 +228,21 @@
         }
       }
       rect(navy, -.66, -1.553, 1.32, 3.008);
-      rect(white, -.765, -1.53, 1.53, .903);
-      rect('#10315a', -.701, -1.48, 1.402, .801);
+      // Project the raised lid onto the deck, keeping the stern hinge fixed.
+      const depth = fit.panelLength * cos(fit.panelTilt);
+      const raised = fit.panelLength * sin(fit.panelTilt);
+      const edge = fit.hingeZ + depth;
+      rect('#081f33',-.632,fit.hingeZ,1.264,1.14);
+      rect(gradient(edge,edge+raised*.55,['#000d1ec9','#000d1e00']),-.635,edge,1.27,raised*.55);
+      rect(white, -.765, fit.hingeZ, 1.53, depth);
+      rect('#10315a', -.701, fit.hingeZ+depth*.05, 1.402, depth*.9);
       for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) {
-        const x = -.666 + i * .169, z = -1.44 + j * .184;
-        rect('#8cbfdc', x, z, .168, .183);
-        rect((i + j) % 3 ? '#154881' : '#2160a4', x, z, .154, .168);
+        const x = -.666 + i * .169, z = fit.hingeZ + depth*(.09 + j*.205);
+        rect('#8cbfdc', x, z, .168, depth*.204);
+        rect((i + j) % 3 ? '#154881' : '#2160a4', x, z, .154, depth*.187);
       }
+      for(const x of [-.475,.475])rect('#738c9f',x-.1,fit.hingeZ-.023,.2,.055);
+      rect('#94afc2',-.765,edge,1.53,.037);
       rect(white, -.63, -.336, 1.26, 1.807);
       rect('#00897d', -.562, -.335, 1.124, 1.825);
       rect('#00b49c', -.529, -.335, 1.058, 1.785);
@@ -246,6 +256,18 @@
       rect('#ff9e21', .543, -.482, .293, .252);
       rect(navy, .591, -.239, .187, .132);
       rect('#398bb8', .635, -.152, .104, .055);
+      const sx = fit.stripX, z0 = fit.stripZ-fit.stripSpan/2;
+      rect(navy, sx-.056, z0-.04, .112, fit.stripSpan+.08);
+      if(sim.light)rect(ledColour+'59',sx-.119,z0,.238,fit.stripSpan);
+      rect(ledColour,sx-.0435,z0,.087,fit.stripSpan);
+      const n = fit.count(sim.ledCount);
+      // Once individual emitters are smaller than a pixel, draw a continuous line.
+      if (n>64) rect('#ffffff69',sx-.025,z0,.05,fit.stripSpan);
+      else for(let i=0;i<n;i++) {
+        const span = fit.stripSpan/n;
+        const emitter = Math.min(.055,span*.72);
+        rect('#ffffffac',sx-.028,z0+(i+.5)*span-emitter/2,.056,emitter);
+      }
       for (const item of sim.trash) {
         if (item.progress < 0) continue;
         const t = item.progress;

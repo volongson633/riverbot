@@ -5,8 +5,8 @@
     uniform vec2 dims;
     uniform vec4 boatPos;
     uniform vec2 engines;
-    uniform float lights;
-    uniform vec3 beamColor;
+    uniform vec3 stripRail;
+    uniform vec4 stripLight;
     uniform bool onboard;
     float hash(vec2 p){
       vec3 v=fract(p.xyx*vec3(.11369,.13787,.09987));
@@ -84,10 +84,12 @@
         wake+=line(head-.69,.016)*smoothstep(.94,1.43,q.y)*(.39+power*.47);
         float ripple=abs(q.x)-.88-(1.-q.y)*.11+.065*sin(q.y*9.+t*3.)+.09*n;
         wake+=line(ripple,.012)*smoothstep(-1.6,.14,q.y)*(1.-smoothstep(.96,1.5,q.y))*(.42+.45*power);
-        float beamZ=q.y-1.45;
-        float beam=(1.-smoothstep(0.,.17+max(0.,beamZ)*.39,abs(q.x-.716*s)))*smoothstep(-.07,.02,beamZ)*(1.-smoothstep(0.,2.4,beamZ));
-        col=mix(col,beamColor,beam*lights*.85);
       }
+      // A short reflection along the illuminated rail, fixed to the hull.
+      float dz=max(0.,abs(q.y-stripRail.y)-stripRail.z);
+      float gap=length(vec2(q.x-stripRail.x,dz));
+      float reflected=(1.-smoothstep(.13,.83,gap))*smoothstep(.62,.84,-q.x);
+      col=mix(col,stripLight.rgb,stripLight.a*reflected*(.28+.34*f));
       col=mix(col,vec3(.91,1.,1.),clamp(wake,0.,.96));
       if(onboard) col=mix(col,vec3(.78,.93,.96),smoothstep(10.,36.,length(dp)));
       gl_FragColor=vec4(col,1.);
@@ -202,10 +204,12 @@
     sun.shadow.bias=-.00021;
     sun.shadow.normalBias=.016;
     scene.add(sun,new T.HemisphereLight(0xf1fbff,0xb5dbea,1.93));
+    const {stripX,stripZ,stripSpan}=window.boatFittings;
     const uniforms={
       seconds:{value:0},dims:{value:new T.Vector2()},boatPos:{value:new T.Vector4()},
-      engines:{value:new T.Vector2()},lights:{value:0},
-      beamColor:{value:new T.Vector3(1,1,1)},onboard:{value:false}
+      engines:{value:new T.Vector2()},
+      stripRail:{value:new T.Vector3(stripX,stripZ,stripSpan/2)},
+      stripLight:{value:new T.Vector4(0,0,0,0)},onboard:{value:false}
     };
     const plane=new T.PlaneGeometry(1,1);
     const surface=new T.Mesh(plane,new T.ShaderMaterial({
@@ -222,19 +226,14 @@
     const boat=createBoat();
     scene.add(boat.group);
     boat.group.add(onboard);
-    const lamp=boat.group.getObjectByName('Đèn mũi thuyền').material;
-    const glow=boat.group.getObjectByProperty('isSprite',true).material;
-    const lampColors={off:0x98dce7,white:0xffffff,red:0xff2922,green:0x1cff62,blue:0x246fff,yellow:0xffdf16};
+    const reflection=new T.Color();
     let previousLight;
-    function tintLights(sim) {
+    function tintReflection(sim) {
       const key=sim.light?(sim.rgb||'white'):'off';
       if(key===previousLight)return;
       previousLight=key;
-      const color=lampColors[key] || lampColors.white;
-      lamp.color.setHex(color);
-      lamp.emissive.setHex(color);
-      glow.color.setHex(color);
-      uniforms.beamColor.value.set((color>>16)/255,((color>>8)&255)/255,(color&255)/255);
+      reflection.set(window.boatFittings.colours[key] || '#ffffff').convertLinearToSRGB();
+      uniforms.stripLight.value.set(reflection.r,reflection.g,reflection.b,key==='off'?0:1);
     }
     const ripple=new T.MeshBasicMaterial({map:rippleTexture(),transparent:true,depthWrite:false});
     const objects=new Map();
@@ -336,11 +335,10 @@
       uniforms.seconds.value=t;
       uniforms.boatPos.value.set(b.x,b.z,Math.sin(b.yaw),Math.cos(b.yaw));
       uniforms.engines.value.set(b.left,b.right);
-      uniforms.lights.value=+sim.light;
       boat.group.position.set(b.x,.016*Math.sin(t*2.33),b.z);
       boat.group.rotation.set(.019*Math.sin(t*1.67),b.yaw,.019*Math.sin(t*2.07),'YXZ');
-      boat.update(dt,b.left,b.right,sim.belt,sim.light,t);
-      tintLights(sim);
+      boat.update(dt,b.left,b.right,sim.belt,sim.light,sim.rgb,sim.ledCount);
+      tintReflection(sim);
       for(const [item,record] of objects){
         if(sim.trash.includes(item))continue;
         record.model.removeFromParent();scene.remove(record.ring);objects.delete(item);
